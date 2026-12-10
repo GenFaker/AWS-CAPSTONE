@@ -92,7 +92,7 @@ def test_same_origin_request_returns_complete_public_matrix(client, auth):
     assert response.status_code == 200
     knowledge = response.json()
     assert len(knowledge["categories"]) == 5
-    assert knowledge["service_count"] == 10
+    assert knowledge["service_count"] == 11
     assert len(knowledge["dimensions"]) == 5
     assert len([q for q in knowledge["questions"] if q["kind"] == "control"]) == 25
     assert "expert validation required" in knowledge["review_status"].lower()

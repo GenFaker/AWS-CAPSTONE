@@ -275,7 +275,7 @@ class RuleEvaluator:
             "Draft research instrument: the checklist, service-selection rules, risk matrix, and thematic framework mappings require validation by a qualified AWS security expert. No expert approval is claimed.",
             "Pre-deployment advisory based only on stated requirements. No AWS account is accessed; resources are not scanned, audited, provisioned, configured, or deployed.",
             "A planned control is self-reported and has not been verified. A stated gap is an advisory concern, not a detected live vulnerability. Conditional candidates require requirement confirmation.",
-            "Only the ten covered AWS services and five technical risk dimensions are assessed. An absent warning does not establish security. Organizational policy, legal, contractual, and regulatory compliance are outside scope.",
+            f"Covers {len(self.knowledge_base.services)} AWS services and five technical risk dimensions for website deployments. Remote server administration, organizational policy, and compliance are outside scope.",
             "Framework mappings are thematic guidance, not a compliance score or certification. CIS control numbering varies by benchmark version and must be verified by an expert against the edition adopted for the study.",
             "Selection rules identify applicability within the covered services, not cost, performance, region availability, or full architectural suitability. Multiple positive workload requirements may legitimately select both alternatives.",
         ]

@@ -60,7 +60,6 @@ class FolderRename(FolderCreate):
 
 class FolderRemoval(DomainModel):
     revision: int = Field(ge=1)
-    destination_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class AssessmentMove(DomainModel):

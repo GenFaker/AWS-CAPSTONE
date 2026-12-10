@@ -1,0 +1,89 @@
+"""PostgreSQL storage for persistent serverless deployments.
+
+The same domain operations as SQLite run in short database transactions. An
+application-specific advisory lock serializes writes across serverless instances,
+so revision checks and subsequent updates remain atomic. Credentials never leave
+this module and driver errors are translated to safe workspace messages.
+"""
+from contextlib import contextmanager
+import json
+import threading
+from pydantic import ValidationError
+from services.storage import PersistentWorkspace, StorageError
+
+
+class _Row(dict):
+    def __getitem__(self, key):
+        return list(self.values())[key] if isinstance(key, int) else super().__getitem__(key)
+
+
+class _Result:
+    def __init__(self, cursor):
+        self.cursor = cursor
+
+    def fetchone(self):
+        row = self.cursor.fetchone()
+        return _Row(row) if row is not None else None
+
+    def fetchall(self):
+        return [_Row(row) for row in self.cursor.fetchall()]
+
+
+class _Connection:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def execute(self, statement, parameters=()):
+        # Domain SQL is static and uses '?' placeholders, never interpolated input.
+        return _Result(self.connection.execute(statement.replace('?', '%s'), parameters))
+
+
+class PostgresWorkspace(PersistentWorkspace):
+    def __init__(self, database_url: str):
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as error:
+            raise StorageError('Install the PostgreSQL runtime dependency before deploying.') from error
+        self._driver = psycopg
+        self._dict_row = dict_row
+        self._database_url = database_url
+        self._lock = threading.RLock()
+        self.directory = None
+        self.database_path = None
+        self._initialize_postgres()
+
+    @contextmanager
+    def _transaction(self, *, write=False):
+        try:
+            with self._driver.connect(self._database_url, row_factory=self._dict_row,
+                                      connect_timeout=10, autocommit=False) as connection:
+                connection.execute("SET LOCAL statement_timeout = '15s'")
+                connection.execute("SET LOCAL lock_timeout = '10s'")
+                connection.execute('SELECT pg_advisory_xact_lock(716450811)')
+                connection.execute('SET LOCAL search_path TO aws_ballan, public')
+                yield _Connection(connection)
+        except (self._driver.Error, json.JSONDecodeError, ValidationError) as error:
+            raise StorageError('The online workspace could not complete this operation. Previously saved work is retained.') from error
+
+    def _initialize_postgres(self):
+        with self._transaction(write=True) as connection:
+            connection.execute('CREATE SCHEMA IF NOT EXISTS aws_ballan')
+            connection.execute('SET LOCAL search_path TO aws_ballan, public')
+            connection.execute('''CREATE TABLE IF NOT EXISTS folders (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL,
+                revision INTEGER NOT NULL DEFAULT 1)''')
+            connection.execute('''CREATE TABLE IF NOT EXISTS assessments (
+                id TEXT PRIMARY KEY, title TEXT NOT NULL, scope_json TEXT NOT NULL,
+                folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+                answers_json TEXT NOT NULL DEFAULT '{}', notes TEXT NOT NULL DEFAULT '',
+                plan_status TEXT NOT NULL DEFAULT 'planning', selected_category TEXT,
+                revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL)''')
+            connection.execute('''CREATE TABLE IF NOT EXISTS reports (
+                id TEXT PRIMARY KEY,
+                assessment_id TEXT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL, assessment_revision INTEGER NOT NULL,
+                result_json TEXT NOT NULL)''')
+            connection.execute('CREATE INDEX IF NOT EXISTS idx_assessment_folder ON assessments(folder_id)')
+            connection.execute('CREATE INDEX IF NOT EXISTS idx_report_assessment ON reports(assessment_id, created_at DESC)')

@@ -29,7 +29,7 @@ def test_full_scope_preserves_legacy_selection_and_questions(kb):
     explicit = engine.evaluate('Legacy', answers, AssessmentScope())
     assert legacy.model_dump(exclude={'created_at'}) == explicit.model_dump(exclude={'created_at'})
     assert ids(legacy) == {'lambda', 'iam'}
-    assert len(kb.scope_questions()) == 39
+    assert len(kb.scope_questions()) == 40
     assert len(legacy.assessed_categories) == 5
     assert legacy.excluded_categories == []
 
@@ -53,7 +53,7 @@ def test_partial_compute_does_not_inject_iam_or_security_group_risks(kb):
     scope = AssessmentScope(mode='partial', categories=['compute'])
     result = RuleEvaluator(kb).evaluate('Compute review', scoped_answers(kb, scope, compute_os='yes'), scope)
     assert ids(result) == {'ec2'}
-    assert len(result.answers) == 8
+    assert len(result.answers) == 9
     assert not result.contradictions
     assert all(rec.category == 'compute' for rec in result.recommendations)
 
@@ -173,7 +173,7 @@ def test_scope_changes_assessment_identifier_even_when_question_set_is_equal(kb)
 
 def test_public_service_metadata_matches_scoped_requirements(kb):
     services = kb.public_data()['services']
-    assert len(services) == 10
+    assert len(services) == 11
     for service in services:
         assert set(service) == {'id', 'name', 'category', 'requirement_ids', 'description', 'guidance'}
         assert service['description']

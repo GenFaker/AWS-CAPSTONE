@@ -20,12 +20,16 @@ const ICON_PATHS = {
   'arrow-right': 'M4 12h16 M14 6l6 6-6 6',
   'arrow-left': 'M20 12H4 M10 6l-6 6 6 6',
   'arrow-up-right': 'M6 18 18 6 M6 6h12v12',
+  'chevron-down': 'm6 9 6 6 6-6',
   download: 'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
   close: 'm6 6 12 12 M6 18 18 6',
+  edit: 'M4 20h4l12-12-4-4L4 16v4Z M14 6l4 4',
+  trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',
   plus: 'M12 5v14 M5 12h14',
   folder: 'M3 6h7l2 3h9v11H3Z M3 6V4h7l2 2h7v3',
   dashboard: 'M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z',
   search: 'M18 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z M15 15l6 6',
+  refresh: 'M20 7v5h-5 M4 17v-5h5 M6 6a8 8 0 0 1 13 3 M5 15a8 8 0 0 0 13 3',
   save: 'M4 3h14l3 3v15H3V3Z M7 3v6h10V3 M7 21v-8h10v8',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 7v5l3 2'
 };
@@ -35,7 +39,7 @@ const ANSWERS = [['yes', 'Yes'], ['no', 'No'], ['not_sure', 'Not sure'], ['not_a
 const COLORS = { planned: '#777777', gap: '#b52029', unresolved: '#aaaaaa', remaining: '#dddddd' };
 const state = {
   kb: null, workspace: { folders: [], assessments: [] }, active: null,
-  view: 'dashboard', folder: null, category: 0, report: null, reportId: null,
+  view: 'dashboard', folder: null, expandedAssessment: null, category: 0, report: null, reportId: null,
   dirty: false, editVersion: 0, navBusy: false, reloading: false, conflictAssessmentId: null,
   settings: { provider: 'mock', api_key: '', model: '' }
 };
@@ -142,51 +146,62 @@ async function loadWorkspace() {
   state.workspace = await jsonApi('/api/workspace');
   if (state.folder && !state.workspace.folders.some(folder => folder.id === state.folder)) state.folder = null;
   renderFolders();
-  renderDashboard();
   renderLibrary();
-  renderPlanning();
 }
 function renderFolders() {
-  $('library-count').textContent = state.workspace.assessments.length;
+  // Reuse the live panels so their event handlers and disclosure state survive sorting.
+  $('assessment-panel-cache').append($('folder-view'));
+  $('folder-view').hidden = true;
   const query = $('folder-search').value.trim().toLowerCase();
   const folders = [...state.workspace.folders].filter(f => f.name.toLowerCase().includes(query));
   folders.sort((a,b) => $('folder-sort').value === 'count' ? b.assessment_count - a.assessment_count : a.name.localeCompare(b.name));
-  $('folder-list').innerHTML = folders.length ? folders.map(folder => `<article class="folder-card ${state.folder === folder.id ? 'selected' : ''}"><button class="folder-open" data-folder-id="${esc(folder.id)}">${icon('folder')}<span><strong>${esc(folder.name)}</strong><small>${folder.assessment_count} assessment${folder.assessment_count === 1 ? '' : 's'}</small></span>${icon('arrow-up-right')}</button><div class="folder-actions"><button data-rename-folder="${esc(folder.id)}" aria-label="Rename ${esc(folder.name)}">Rename</button><button data-delete-folder="${esc(folder.id)}" aria-label="Delete ${esc(folder.name)}">Delete folder</button></div></article>`).join('') : '<div class="sidebar-empty">' + (query ? 'No folders match your search.' : 'Create your first folder to organize assessments.') + '</div>';
-}
-function renderDashboard() {
-  refreshSecurityOverview();
+  $('folder-list').innerHTML = folders.length ? folders.map(folder => {
+    const name = esc(folder.name);
+    const id = esc(folder.id);
+    return `<li class="workspace-folder-row${state.folder === folder.id ? ' is-expanded' : ''}">
+      <button class="workspace-row folder-open" data-folder-id="${id}" aria-expanded="${state.folder === folder.id}" aria-controls="folder-panel-${id}">${icon('chevron-down')}${icon('folder')}<strong>${name}</strong><small>${folder.assessment_count} assessment${folder.assessment_count === 1 ? '' : 's'}</small></button>
+      <div class="workspace-row-actions">
+        <button data-rename-folder="${id}" aria-label="Rename ${name}" title="Rename folder">${icon('edit')}</button>
+        <button data-delete-folder="${id}" aria-label="Delete ${name}" title="Delete folder">${icon('trash')}</button>
+      </div><div id="folder-panel-${id}" class="folder-panel-slot"${state.folder === folder.id ? '' : ' hidden'}></div>
+    </li>`;
+  }).join('') : '<li class="sidebar-empty">' + (query ? 'No folders match your search.' : 'Create your first folder to organize assessments.') + '</li>';
+  const slot = state.folder && $(`folder-panel-${state.folder}`);
+  if (slot) { slot.append($('folder-view')); $('folder-view').hidden = false; }
 }
 function assessmentRow(assessment) {
-  const progress = completion(assessment);
-  const folder = state.workspace.folders.find(item => item.id === assessment.folder_id);
-  return `<button class="assessment-row" data-open-assessment="${esc(assessment.id)}"><span class="row-symbol">${icon(assessment.report_count ? 'report' : 'checklist')}</span><span class="row-info"><strong>${esc(assessment.title)}</strong><small>${esc(scopeLabel(assessment.scope))}${folder ? ' · ' + esc(folder.name) : ''}</small></span><span class="row-progress"><span>${progress.percent}% complete</span><span class="mini-track"><i style="width:${progress.percent}%"></i></span></span><span class="status-chip ${assessment.report_count ? 'advisory' : ''}">${assessment.report_count ? 'Advisory saved' : 'Draft'}</span><span class="row-arrow">${icon('arrow-right')}</span></button>`;
+  const status = assessment.report_count ? `${assessment.report_count} advisor${assessment.report_count === 1 ? 'y' : 'ies'}` : 'Draft';
+  return `<li class="workspace-record-item${state.expandedAssessment === assessment.id ? ' is-expanded' : ''}"><button class="workspace-row workspace-record-row" data-open-assessment="${esc(assessment.id)}" aria-expanded="${state.expandedAssessment === assessment.id}" aria-controls="record-panel-${esc(assessment.id)}" title="Expand or collapse assessment">
+    ${icon(assessment.report_count ? 'report' : 'checklist')}
+    <span class="workspace-record-name"><strong>${esc(assessment.title)}</strong><small>${esc(scopeLabel(assessment.scope))}</small></span>
+    <span class="status-chip ${assessment.report_count ? 'advisory' : ''}">${status}</span>
+    <small class="workspace-date">Updated ${esc(dateLabel(assessment.updated_at))}</small>
+    ${icon('chevron-down')}
+  </button><div id="record-panel-${esc(assessment.id)}" class="record-panel-slot"${state.expandedAssessment === assessment.id ? '' : ' hidden'}></div></li>`;
 }
 function emptyState(title, copy, create = false) {
   return `<div class="empty-state"><span>${icon('folder')}</span><h2>${esc(title)}</h2><p>${esc(copy)}</p>${create ? `<button class="button button-primary create-trigger">${icon('plus')}Create assessment</button>` : ''}</div>`;
 }
 function renderLibrary() {
+  $('assessment-panel-cache').append($('review-view'));
+  $('review-view').hidden = true;
   const folder = state.workspace.folders.find(item => item.id === state.folder);
   const recovered = state.workspace.folders.find(item => item.recovered && item.assessment_count > 0);
   $('recovery-notice').hidden = !recovered;
   if (recovered) $('recovery-notice').innerHTML = `<div><strong>Previous assessments recovered</strong><p>${recovered.assessment_count} older record${recovered.assessment_count === 1 ? '' : 's'} without a valid folder ${recovered.assessment_count === 1 ? 'is' : 'are'} available in ${esc(recovered.name)}. Answers and advisory history are preserved.</p></div><button class="button button-secondary" data-folder-id="${esc(recovered.id)}">Open recovered records${icon('arrow-right')}</button>`;
-  $('library-title').textContent = folder ? folder.name : 'My assessments';
-  $('library-all-folders').hidden = !state.folder;
+  $('library-title').textContent = folder ? folder.name : 'Choose a folder';
+  $('folder-content-description').textContent = folder ? `${folder.assessment_count} assessment(s) in this folder. Open a record to view its answers and saved advisories.` : 'Return to Assessment and open a folder first.';
   const query = $('assessment-search').value.trim().toLowerCase();
   const filter = $('library-filter').value;
-  const items = state.workspace.assessments.filter(a => (!state.folder || a.folder_id === state.folder) && a.title.toLowerCase().includes(query) && (filter === 'all' || (filter === 'advisory' ? a.report_count > 0 : !a.report_count)));
+  const items = state.workspace.assessments.filter(a => (state.folder && a.folder_id === state.folder) && a.title.toLowerCase().includes(query) && (filter === 'all' || (filter === 'advisory' ? a.report_count > 0 : !a.report_count)));
   items.sort((a,b) => $('library-sort').value === 'name' ? a.title.localeCompare(b.title) : String(b.updated_at).localeCompare(String(a.updated_at)));
-  $('library-list').innerHTML = items.length ? items.map(assessment => {
-    const progress = completion(assessment);
-    const folderName = state.workspace.folders.find(item => item.id === assessment.folder_id)?.name;
-    return `<article class="assessment-library-card"><div class="library-card-top"><span class="row-symbol">${icon(assessment.report_count ? 'report' : 'checklist')}</span><span class="status-chip ${assessment.report_count ? 'advisory' : ''}">${assessment.report_count ? `${assessment.report_count} advisory version${assessment.report_count === 1 ? '' : 's'}` : 'Draft'}</span></div><h2>${esc(assessment.title)}</h2><p>${esc(scopeLabel(assessment.scope))}</p>${folderName ? `<div class="folder-tag">${icon('folder')}${esc(folderName)}</div>` : '<div class="folder-tag">All assessments</div>'}<div class="library-card-bottom"><small>Updated ${esc(dateLabel(assessment.updated_at))}</small><button class="button button-secondary" data-open-assessment="${esc(assessment.id)}">View record${icon('arrow-right')}</button></div></article>`;
-  }).join('') : emptyState(query || filter !== 'all' ? 'No matching assessments' : 'No assessments here yet', query || filter !== 'all' ? 'Try another search or status filter.' : 'Create an assessment in this folder to get started.', !query && filter === 'all');
+  $('library-list').innerHTML = items.length ? items.map(assessmentRow).join('') : `<li>${emptyState(
+    query || filter !== 'all' ? 'No matching assessments' : 'No assessments here yet',
+    query || filter !== 'all' ? 'Try another search or status filter.' : 'Create an assessment in this folder to get started.'
+  )}</li>`;
+  const slot = state.expandedAssessment && $(`record-panel-${state.expandedAssessment}`);
+  if (slot && state.active?.id === state.expandedAssessment) { slot.append($('review-view')); $('review-view').hidden = false; }
 }
-function renderPlanning() {
-  const selected = $('notes-assessment').value;
-  $('notes-assessment').innerHTML = '<option value="">Choose an assessment</option>' + state.workspace.assessments.map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('');
-  $('notes-assessment').value = selected;
-}
-
 function updateSaveStatus(text, dirty = false) {
   $('save-state').innerHTML = icon(dirty ? 'clock' : 'database') + esc(text);
   $('save-state').classList.toggle('unsaved', dirty);
@@ -236,30 +251,75 @@ function saveActive() {
   return saveQueue;
 }
 async function flushSave() {
-  if (notesDirty) throw new Error('Save your remediation notes before leaving this page.');
   await saveActive();
   if (state.dirty) await saveActive();
 }
 function setView(view) {
-  if (!['dashboard', 'library', 'planning', 'assessment', 'review', 'report'].includes(view)) return;
+  if (view === 'folder' && !state.folder) view = 'library';
+  const viewTitles = {
+    dashboard: 'Website planner',
+    library: 'Assessment',
+    folder: state.workspace.folders.find(f => f.id === state.folder)?.name || 'Folder contents',
+    assessment: 'Edit assessment',
+    review: 'Assessment record',
+    report: 'Advisory report'
+  };
+  if (!Object.hasOwn(viewTitles, view)) return;
+  if (view === 'review' && state.active) {
+    state.folder = state.active.folder_id;
+    state.expandedAssessment = state.active.id;
+    $('folder-search').value = '';
+    $('assessment-search').value = '';
+    $('library-filter').value = 'all';
+    $('advisory-history').open = false;
+  } else if (view === 'folder') state.expandedAssessment = null;
+  const surface = ['folder', 'review'].includes(view) ? 'library' : view;
+  const previousSurface = ['folder', 'review'].includes(state.view) ? 'library' : state.view;
+  renderFolders();
+  renderLibrary();
+  if (view === 'report') $('report-findings').open = false;
   state.view = view;
-  for (const name of ['dashboard', 'library', 'planning', 'assessment', 'review', 'report']) $(`${name}-view`).hidden = name !== view;
-  document.querySelectorAll('nav [data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === view));
-  $('breadcrumb-title').textContent = { dashboard: 'Home', library: 'Assessment library', planning: 'Remediation notes', assessment: 'Edit assessment', review: 'Assessment record', report: 'Advisory report' }[view];
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  $('resume-assessment').hidden = !state.active || surface === 'library';
+  for (const name of ['dashboard', 'library', 'assessment', 'report']) $(`${name}-view`).hidden = name !== surface;
+  document.querySelectorAll('nav [data-view]').forEach(el => {
+    const current = el.dataset.view === surface;
+    el.classList.toggle('active', current);
+    if (current) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  });
+  $('breadcrumb-title').textContent = viewTitles[surface];
+  if (surface !== previousSurface) window.scrollTo({ top: 0, behavior: 'instant' });
+  if (view === 'review' && surface !== previousSurface) {
+    const row = document.querySelector(`[data-open-assessment="${CSS.escape(state.active.id)}"]`);
+    row?.focus({preventScroll:true});
+    row?.scrollIntoView({block:'nearest'});
+  }
+}
+function openAdvisorySection(id) {
+  const section = $(id);
+  section.open = true;
+  section.querySelector('summary').focus({ preventScroll: true });
+  section.scrollIntoView({ block: 'start' });
 }
 async function navigate(view) {
   if (state.navBusy) return;
   state.navBusy = true;
-  try { await flushSave(); clearError(); if (view === 'assessment' || view === 'review') { renderAssessmentReview(); view = state.active ? 'review' : 'library'; } setView(view); } catch (error) { showError(error); } finally { state.navBusy = false; }
+  try { await flushSave(); clearError(); if (view === 'library') { state.folder = null; state.expandedAssessment = null; } if (view === 'assessment' || view === 'review') { renderAssessmentReview(); view = state.active ? 'review' : 'library'; } setView(view); } catch (error) { showError(error); } finally { state.navBusy = false; }
 }
 async function openAssessment(id) {
   if (state.navBusy) return;
   state.navBusy = true;
   try {
     await flushSave();
+    if (state.expandedAssessment === id && state.view === 'review') {
+      state.expandedAssessment = null;
+      setView('folder');
+      document.querySelector(`[data-open-assessment="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      return;
+    }
     const assessment = await jsonApi(`/api/assessments/${encodeURIComponent(id)}`);
     state.active = assessment;
+    state.folder = assessment.folder_id;
     state.dirty = false;
     state.editVersion = 0;
     const categories = activeCategories();
@@ -270,13 +330,14 @@ async function openAssessment(id) {
     $('resume-assessment').hidden = false;
     renderAssessmentReview();
     setView('review');
+    document.querySelector(`[data-open-assessment="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
     updateSaveStatus('All changes saved');
   } catch (error) { showError(error); } finally { state.navBusy = false; }
 }
 async function reloadSavedAssessment() {
   const id = state.conflictAssessmentId;
   if (!id || state.active?.id !== id || state.navBusy) return;
-  if (!window.confirm('Reload the latest saved assessment? Your unsaved local answers and planning notes will be discarded after the saved version loads successfully.')) return;
+  if (!window.confirm('Reload the latest saved assessment? Your unsaved edits will be discarded after the saved version loads successfully.')) return;
   state.navBusy = true;
   state.reloading = true;
   const draftVersion = state.editVersion;
@@ -351,7 +412,7 @@ function renderCategory(focus = false) {
   $('checklist').setAttribute('aria-labelledby', `tab-${category.id}`);
   let number = 0;
   const groups = [
-    {title: 'Deployment requirements', icon: 'layers', questions: questions.filter(q => q.kind === 'requirement'), kind: 'requirement'},
+    {title: 'Website requirements', icon: 'layers', questions: questions.filter(q => q.kind === 'requirement'), kind: 'requirement'},
     ...state.kb.dimensions.map(dimension => ({title: dimension, icon: {'Identity and Access Management':'lock','Network Security':'globe','Data Security':'database','Monitoring':'search','Configuration':'settings'}[dimension] || 'shield', questions: questions.filter(q => q.kind === 'control' && q.dimension === dimension), kind: 'control'}))
   ].filter(group => group.questions.length);
   $('checklist').innerHTML = groups.map((group, index) => `<section class="dimension-card" aria-labelledby="dimension-heading-${index}"><header class="dimension-heading"><span class="dimension-symbol">${icon(group.icon)}</span><div><span class="dimension-kicker">${group.kind === 'control' ? 'RISK DIMENSION' : 'DEPLOYMENT SCOPE'}</span><h3 id="dimension-heading-${index}">${esc(group.title)}</h3></div><span class="dimension-progress"></span></header><div class="dimension-questions">${group.questions.map(q => {
@@ -414,30 +475,39 @@ function reportOriginNotice(report) {
   const provider = { claude: 'Claude', groq: 'Groq' }[report.provider_used] || report.provider_used;
   return `<aside class="expert-review-notice" aria-label="Explanation source and expert review status">
     <strong>Not reviewed by a cybersecurity expert</strong>
-    <p>${remote ? `${esc(provider)} API succeeded for this saved advisory. Its explanation text passed the application's format and basic content checks; these checks do not verify factual accuracy.` : 'This advisory uses offline explanations. No successful AI-generated explanation is included.'}</p>
-    <div class="explanation-roles"><p><b>Rule-based findings</b>Services, risks, actions, framework mappings, and AWS links come from the assessment rules.</p><p><b>${remote ? esc(provider) + ' explanations' : 'Offline explanations'}</b>${remote ? 'AI adds plain-language context beneath each service. It does not create or change the security findings.' : 'The application explains the rule-based findings without AI.'}</p></div>
-    <small>This is the application’s review notice, not text generated by AI. Expert review is still needed before relying on the guidance.</small>
+    <p>${remote ? `${esc(provider)} API succeeded for this saved advisory. The explanations passed format and basic content checks. Their factual accuracy still needs expert review.` : esc(report.provider_notice)}</p>
+    <details class="explanation-details">
+      <summary>How this advisory was generated</summary>
+      <p>Services, risks, actions, framework mappings, and AWS links come from the assessment rules. ${remote ? `${esc(provider)} adds plain-language explanations beneath each service.` : 'The app explains the findings in offline mode.'}</p>
+    </details>
   </aside>`;
+}
+
+function renderServiceOverview(service) {
+  const category = state.kb.categories.find(item => item.id === service.category);
+  return `<section class="service-overview"><header class="service-header"><span class="category-icon">${icon(category?.icon || 'cloud')}</span><div><div class="eyebrow">${esc(category?.name || service.category)}</div><div class="service-name-row"><h2>${esc(service.name)}</h2><span class="status-chip ${service.conditional ? 'conditional' : 'advisory'}">${service.conditional ? 'Conditional' : 'Applicable'}</span></div></div></header><p class="service-reason">${esc(service.reason)}</p></section>`;
 }
 
 function renderReport() {
   const report = state.report;
   if (!report) return;
   const scope = report.scope || { mode: 'full', categories: [], service_id: null };
-  const risks = report.recommendations.flatMap(service => service.risks);
   const concerns = [...report.unresolved, ...report.contradictions];
   const isChanged = state.active && (state.active.title !== report.title || JSON.stringify(state.active.answers) !== JSON.stringify(report.answers));
-  let html = `<section class="panel report-summary"><div class="eyebrow">${esc(report.id)} · SAVED SNAPSHOT</div><h2>${esc(report.title)}</h2><div class="report-meta">${esc(dateLabel(report.created_at))} · ${esc(scopeLabel(scope))} · Knowledge base ${esc(report.knowledge_base_version)}</div><p>${esc(report.summary)}</p>${reportOriginNotice(report)}${report.provider_used === 'mock' ? `<div class="report-notice">${esc(report.provider_notice)}</div>` : ''}${isChanged ? '<div class="report-notice warning">This is a previous snapshot. Your current draft has different answers. Generate a new advisory to include those changes.</div>' : ''}<p class="field-help">${esc(report.review_status)}</p></section>`;
-  if (report.excluded_categories?.length) html += `<div class="scope-banner outside-scope"><span>${icon('info')}</span><div><strong>Outside this assessment</strong><p>${esc(report.excluded_categories.map(id => state.kb.categories.find(category => category.id === id)?.name || id).join(', '))}. These categories were not assessed and are excluded from all percentages.</p></div></div>`;
+  let html = `<details class="report-context"><summary>Assessment details & scope${concerns.length ? `<span class="context-count">${concerns.length} to clarify</span>` : ''}${icon('chevron-down')}</summary><div class="report-context-body">` + report.recommendations.map(renderServiceOverview).join('');
+  html += `<section class="report-summary"><header class="report-summary-heading"><span class="snapshot-id">${esc(report.id)} · Saved snapshot</span><h2>${esc(report.title)}</h2><div class="report-meta">${esc(dateLabel(report.created_at))} · ${esc(scopeLabel(scope))} · Knowledge base ${esc(report.knowledge_base_version)}</div></header><p>${esc(report.summary)}</p>${reportOriginNotice(report)}${isChanged ? '<div class="report-notice warning">This is a previous snapshot. Your current draft has different answers. Generate a new advisory to include those changes.</div>' : ''}</section>`;
+  if (report.excluded_categories?.length) html += `<div class="outside-scope"><span>${icon('info')}</span><div><strong>Outside this assessment</strong><p>${esc(report.excluded_categories.map(id => state.kb.categories.find(category => category.id === id)?.name || id).join(', '))}. These categories were not assessed and are excluded from all percentages.</p></div></div>`;
   if (concerns.length) html += `<section class="uncertainty-box"><h2>Clarify these requirements</h2>${bulletList(concerns)}</section>`;
+  html += '</div></details>';
   if (!report.recommendations.length) html += '<section class="uncertainty-box"><h2>No covered service selected</h2><p>Your stated requirements do not establish an applicable covered service. This does not establish a secure or deployable architecture.</p></section>';
   html += '<div class="advisory-service-grid">';
   for (const service of report.recommendations) {
-    const category = state.kb.categories.find(item => item.id === service.category);
-    html += `<article class="service-report panel"><header class="service-header"><span class="category-icon">${icon(category?.icon || 'cloud')}</span><div><div class="eyebrow">${esc(service.category)}</div><h2>${esc(service.name)}</h2></div><span class="status-chip ${service.conditional ? 'conditional' : 'advisory'}">${service.conditional ? 'Conditional' : 'Applicable'}</span></header><div class="service-body"><p class="service-reason">${esc(service.reason)}</p><div class="risk-dimension-grid">${service.risks.map(risk => `<details class="risk-card"><summary class="risk-topline"><div><span class="dimension-tag">${esc(risk.dimension)}</span><h3>${esc(risk.title)}</h3></div><div class="risk-badges"><span class="risk-badge ${esc(risk.status)}">${esc({ gap: 'Control gap', unresolved: 'Unresolved', planned: 'Planned · unverified', not_applicable: 'Not applicable' }[risk.status] || risk.status)}</span><span class="risk-badge">${esc(risk.severity)} advisory priority</span></div><span class="risk-toggle" aria-hidden="true">+</span></summary><div class="risk-body"><p>${esc(risk.description)}</p><div class="risk-action"><strong>Recommended action</strong>${esc(risk.action)}</div><div class="risk-frameworks">${risk.frameworks.map(reference => `<a href="${safeLink(reference.url)}" target="_blank" rel="noopener noreferrer">${esc(reference.framework)} · ${esc(reference.reference)} ↗</a>`).join('')}</div><a class="aws-link" href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">Official AWS documentation ${icon('arrow-up-right')}</a></div></details>`).join('')}</div>${report.ai_explanations[service.service_id] ? `<div class="ai-note"><strong>${report.provider_used === 'mock' ? 'OFFLINE EXPLANATION' : 'AI EXPLANATION · NOT REVIEWED BY AN EXPERT'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}</div></article>`;
+    const heading = report.recommendations.length === 1 ? 'Security findings' : esc(service.name) + ' findings';
+    html += `<article class="service-report"><h2 class="service-findings-title">${heading}</h2><div class="service-body"><div class="risk-dimension-grid">${service.risks.map(risk => `<details class="risk-card"><summary class="risk-topline"><div><span class="dimension-tag">${esc(risk.dimension)}</span><h3>${esc(risk.title)}</h3></div><div class="risk-badges"><span class="risk-badge ${esc(risk.status)}">${esc({ gap: 'Control gap', unresolved: 'Unresolved', planned: 'Planned · unverified', not_applicable: 'Not applicable' }[risk.status] || risk.status)}</span><span class="risk-badge">${esc(risk.severity)} advisory priority</span></div><span class="risk-toggle" aria-hidden="true">+</span></summary><div class="risk-body"><p>${esc(risk.description)}</p><div class="risk-action"><strong>Recommended action</strong>${esc(risk.action)}</div><div class="risk-frameworks">${risk.frameworks.map(reference => `<a href="${safeLink(reference.url)}" target="_blank" rel="noopener noreferrer">${esc(reference.framework)} · ${esc(reference.reference)} ↗</a>`).join('')}</div><a class="aws-link" href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">Official AWS documentation ${icon('arrow-up-right')}</a></div></details>`).join('')}</div>${report.ai_explanations[service.service_id] ? `<div class="ai-note"><strong>${report.provider_used === 'mock' ? 'OFFLINE EXPLANATION' : 'AI EXPLANATION · NOT REVIEWED BY AN EXPERT'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}</div></article>`;
   }
-  html += `</div><details class="limitations"><summary><h2>Limitations and uncertainty</h2><span aria-hidden="true">+</span></summary><div class="risk-body">${bulletList(report.limitations)}<p>These findings describe stated requirements. They do not verify security, compliance, or deployment readiness.</p></div></details>`;
+  html += `</div><details class="limitations"><summary><h2>Limitations and uncertainty</h2>${icon('chevron-down')}</summary><div class="risk-body">${bulletList(report.limitations)}<p>These findings describe stated requirements. They do not verify security, compliance, or deployment readiness.</p></div></details>`;
   $('report-content').innerHTML = html;
+  renderReportCharts(report);
   $('export-md').disabled = !state.reportId;
   $('export-txt').disabled = !state.reportId;
 }
@@ -514,10 +584,11 @@ function updateScopePreview() {
 }
 function openCreate() {
   if (!state.kb) return;
-  if (state.view !== 'library') { setView('library'); }
+  if (!state.folder || !state.workspace.folders.some(f => f.id === state.folder)) { setView('library'); showError(new Error('Open a folder before creating an assessment.')); return; }
+  setView('folder');
   if (!state.workspace.folders.length) { showError(new Error('Create a folder in the library before creating an assessment.')); $('new-folder').focus(); return; }
   $('create-title').value = '';
-  $('create-folder').innerHTML = '<option value="" disabled>Select a folder (required)</option>' + state.workspace.folders.map(folder => `<option value="${esc(folder.id)}">${esc(folder.name)}</option>`).join('');
+  $('create-folder').innerHTML = state.workspace.folders.filter(f => f.id === state.folder).map(folder => `<option value="${esc(folder.id)}">${esc(folder.name)}</option>`).join('');
   $('create-folder').value = state.folder || '';
   document.querySelector('input[name=assessment-mode][value=full]').checked = true;
   $('scope-categories').innerHTML = state.kb.categories.map(category => `<label><input type="checkbox" value="${esc(category.id)}">${icon(category.icon)}${esc(category.name)}</label>`).join('');
@@ -538,6 +609,7 @@ async function createAssessment(event) {
     await flushSave();
     const assessment = await jsonApi('/api/assessments', { method: 'POST', body: JSON.stringify({ title, folder_id: $('create-folder').value || null, scope }) });
     state.active = assessment;
+    state.folder = assessment.folder_id;
     state.category = 0;
     state.dirty = false;
     state.editVersion = 0;
@@ -563,7 +635,7 @@ async function createFolder(event) {
     const folder = await jsonApi('/api/folders', { method: 'POST', body: JSON.stringify({ name }) });
     $('folder-dialog').close();
     state.workspace.folders.push(folder);
-    state.folder = folder.id;
+    state.folder = null;
     renderFolders();
     renderLibrary();
     setView('library');
@@ -578,7 +650,7 @@ function providerFields() {
   $('remote-settings').hidden = !['groq', 'claude'].includes(provider);
   $('model-settings').hidden = provider === 'mock';
   $('model-name').placeholder = { claude: 'claude-sonnet-5-5', groq: 'qwen/qwen3.8-27b', }[provider] || '';
-  $('provider-privacy').innerHTML = icon(provider === 'mock' ? 'lock' : 'info') + esc({ claude: 'Selected service and risk facts are sent to Anthropic when you generate.', mock: 'No data leaves your device in offline mode.', groq: 'Selected service and risk facts are sent to Groq when you generate.', }[provider]);
+  $('provider-privacy').innerHTML = icon(provider === 'mock' ? 'lock' : 'info') + esc({ claude: 'Selected service and risk facts are sent to Anthropic when you generate.', mock: 'No assessment data is sent to an AI provider in offline mode.', groq: 'Selected service and risk facts are sent to Groq when you generate.', }[provider]);
 }
 function openSettings() {
   $('provider-select').value = state.settings.provider;
@@ -622,8 +694,17 @@ function bindEvents() {
     document.documentElement.style.setProperty('--reading-scale', $('reading-size').value);
   });
   $('editor-snapshots').addEventListener('click', async () => {
-    try { await flushSave(); renderAssessmentReview(); setView('review'); $('report-history').closest('section').scrollIntoView({block:'start'}); }
+    try {
+      await flushSave();
+      renderAssessmentReview();
+      setView('review');
+      openAdvisorySection('advisory-history');
+    }
     catch (error) { showError(error); }
+  });
+  $('report-findings-link').addEventListener('click', event => {
+    event.preventDefault();
+    openAdvisorySection('report-findings');
   });
   $('test-provider').addEventListener('click', testProvider);
   ['api-key', 'model-name'].forEach(id => $(id).addEventListener('input', () => { $('provider-test-status').textContent = 'Settings changed. Test again to verify.'; }));
@@ -638,7 +719,23 @@ function bindEvents() {
     const open = event.target.closest('[data-open-assessment]');
     if (open) { await openAssessment(open.dataset.openAssessment); return; }
     const folder = event.target.closest('[data-folder-id]');
-    if (folder) { await flushSave().then(() => { state.folder = folder.dataset.folderId; $('assessment-search').value = ''; $('library-filter').value = 'all'; renderFolders(); renderLibrary(); setView('library'); }).catch(showError); return; }
+    if (folder) {
+      if (state.navBusy) return;
+      state.navBusy = true;
+      const id = folder.dataset.folderId;
+      try {
+        await flushSave();
+        state.folder = state.folder === id ? null : id;
+        state.expandedAssessment = null;
+        $('assessment-search').value = '';
+        $('library-filter').value = 'all';
+        clearError();
+        setView('folder');
+        document.querySelector(`[data-folder-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      } catch (error) { showError(error); }
+      finally { state.navBusy = false; }
+      return;
+    }
     const report = event.target.closest('[data-report-id]');
     if (report) { await openReport(report.dataset.reportId); return; }
     const category = event.target.closest('[data-category]');
@@ -647,7 +744,6 @@ function bindEvents() {
   });
   $('assessment-search').addEventListener('input', renderLibrary);
   $('library-filter').addEventListener('change', renderLibrary);
-  $('library-all-folders').addEventListener('click', () => { state.folder = null; $('assessment-search').value = ''; $('library-filter').value = 'all'; renderFolders(); renderLibrary(); });
   $('new-folder').addEventListener('click', () => { $('folder-name').value = ''; $('folder-dialog').showModal(); $('folder-name').focus(); });
   $('folder-form').addEventListener('submit', createFolder);
   $('create-form').addEventListener('submit', createAssessment);
@@ -659,7 +755,7 @@ function bindEvents() {
     updateProgress();
   });
   $('project-title').addEventListener('input', event => { if (state.active) { state.active.title = event.target.value; markEdited(); } });
-  $('save-assessment').addEventListener('click', async () => { try { await flushSave(); clearError(); toast('Assessment and planning notes saved.'); } catch (error) { showError(error); } });
+  $('save-assessment').addEventListener('click', async () => { try { await flushSave(); clearError(); toast('Assessment saved.'); } catch (error) { showError(error); } });
   $('category-tabs').addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();

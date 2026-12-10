@@ -33,32 +33,36 @@ def test_empty_folder_deletion(client):
     assert client.request('DELETE','/api/folders/'+item['id'],json={'revision':1}).status_code == 200
     assert client.get('/api/workspace').json()['folders'] == []
 
-def test_nonempty_delete_requires_destination_and_preserves_reports(client):
+def test_nonempty_delete_removes_assessments_and_reports(client):
     source, target = folder(client, 'Source'), folder(client, 'Target')
     record = assessment(client, source)
+    preserved = assessment(client, target)
     knowledge = client.get('/api/knowledge').json()
     answers = {q['id']:'yes' for q in knowledge['questions'] if q['category'] == 'storage'}
     record = client.put('/api/assessments/'+record['id'], json={'title':record['title'],'answers':answers,'revision':record['revision']}).json()
     response = client.post('/api/evaluate', json={'assessment_id':record['id'],'revision':record['revision'],'title':record['title'],'answers':answers,'scope':record['scope']})
     assert response.status_code == 200, response.text
-    report = response.json()
-    handle = report['handle']
-    original = client.get('/api/assessments/'+record['id']).json()
+    handle = response.json()['handle']
     url = '/api/folders/'+source['id']
-    assert client.request('DELETE',url,json={'revision':1}).status_code == 409
-    assert client.request('DELETE',url,json={'revision':1,'destination_id':source['id']}).status_code == 409
-    assert client.request('DELETE',url,json={'revision':1,'destination_id':'missing'}).status_code == 404
-    response = client.request('DELETE',url,json={'revision':1,'destination_id':target['id']})
-    assert response.status_code == 200
-    assert response.json()['moved'] == 1
-    moved = client.get('/api/assessments/'+record['id']).json()
-    assert moved['folder_id'] == target['id']
-    assert moved['revision'] == original['revision'] + 1
-    for key in ('answers','notes','reports','latest_report'):
-        assert moved[key] == original[key]
+    assert client.request('DELETE',url,json={'revision':99}).status_code == 409
     assert client.get('/api/reports/'+handle).status_code == 200
-    folders = client.get('/api/workspace').json()['folders']
-    assert len(folders) == 1 and folders[0]['assessment_count'] == 1
+    response = client.request('DELETE',url,json={'revision':1})
+    assert response.status_code == 200
+    assert response.json()['deleted_assessments'] == 1
+    assert client.get('/api/assessments/'+record['id']).status_code == 404
+    assert client.get('/api/reports/'+handle).status_code == 404
+    assert client.get('/api/reports/'+handle+'/export').status_code == 404
+    assert client.get('/api/assessments/'+preserved['id']).status_code == 200
+    assert client.request('DELETE',url,json={'revision':1}).status_code == 404
+    workspace = client.get('/api/workspace').json()
+    assert len(workspace['folders']) == 1
+    assert [a['id'] for a in workspace['assessments']] == [preserved['id']]
+    # Reopening storage cannot recover the deleted children.
+    from services.storage import PersistentWorkspace
+    reopened = PersistentWorkspace(client.app.state.workspace.directory)
+    assert reopened.get_assessment(record['id']) is None
+    assert reopened.get_report(handle) is None
+    assert len(reopened.list_folders()) == 1
 
 def test_move_rejects_stale_revision_and_missing_destination(client):
     source, target = folder(client, 'Source'), folder(client, 'Target')

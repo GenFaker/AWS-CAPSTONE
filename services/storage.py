@@ -211,27 +211,21 @@ class PersistentWorkspace:
             connection.execute("UPDATE folders SET name=?,revision=revision+1 WHERE id=?", (name, identifier))
         return next(folder for folder in self.list_folders() if folder["id"] == identifier)
 
-    def delete_folder(self, folder_id: str, revision: int, destination_id: str | None = None) -> dict[str, Any]:
-        """Delete a folder, atomically relocating every assessment when nonempty."""
+    def delete_folder(self, folder_id: str, revision: int) -> dict[str, Any]:
+        """Permanently remove the folder, its assessments, notes, and report history."""
         identifier = _identifier(folder_id)
-        destination = _identifier(destination_id) if destination_id else None
         with self._transaction(write=True) as connection:
             folder = connection.execute("SELECT revision FROM folders WHERE id=?", (identifier,)).fetchone()
             if folder is None:
                 raise StorageNotFound("Folder not found.")
             if folder["revision"] != revision:
                 raise StorageConflict("The folder changed. Refresh the library before deleting it.")
-            if destination == identifier:
-                raise StorageConflict("Choose a different destination folder.")
-            if destination and not connection.execute("SELECT 1 FROM folders WHERE id=?", (destination,)).fetchone():
-                raise StorageNotFound("Destination folder not found.")
             count = connection.execute("SELECT COUNT(*) FROM assessments WHERE folder_id=?", (identifier,)).fetchone()[0]
-            if count and not destination:
-                raise StorageConflict("This folder contains assessments. Choose a destination to preserve them.")
-            if count:
-                connection.execute("UPDATE assessments SET folder_id=?,revision=revision+1 WHERE folder_id=?", (destination, identifier))
+            # Delete children explicitly before the legacy ON DELETE SET NULL parent.
+            # Report foreign keys cascade, so no orphan can be recovered on restart.
+            connection.execute("DELETE FROM assessments WHERE folder_id=?", (identifier,))
             connection.execute("DELETE FROM folders WHERE id=?", (identifier,))
-        return {"deleted": True, "moved": count, "destination_id": destination}
+        return {"deleted": True, "deleted_assessments": count}
 
     def move_assessment(self, assessment_id: str, folder_id: str, revision: int) -> dict[str, Any]:
         identifier, destination = _identifier(assessment_id), _identifier(folder_id)

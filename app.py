@@ -23,6 +23,7 @@ import uvicorn
 
 from models.domain import AssessmentRequest, AssessmentResult, AssessmentScope, ProviderSettings, ServiceRecommendation
 from models.workspace import AssessmentCreate, AssessmentUpdate, FolderCreate, FolderRename, FolderRemoval, AssessmentMove
+from services.deployment import DeploymentSettings
 from services.evaluator import KnowledgeBase, RuleEvaluator
 from services.llm_client import enrich_report, DEFAULT_MODELS
 from services.report import AdvisoryReport
@@ -86,7 +87,12 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     """Construct isolated application state for native use, browser use, and testing."""
     kb = KnowledgeBase(RESOURCE_ROOT / "data" / "knowledge_base.json")
     repository = ReportRepository()
-    workspace = PersistentWorkspace(data_directory or Path(os.environ.get("AEGIS_WEB_DATA_DIR", RESOURCE_ROOT / ".runtime")))
+    deployment = DeploymentSettings.from_environment()
+    if deployment:
+        from services.postgres_storage import PostgresWorkspace
+        workspace = PostgresWorkspace(deployment.database_url)
+    else:
+        workspace = PersistentWorkspace(data_directory or Path(os.environ.get("AEGIS_WEB_DATA_DIR", RESOURCE_ROOT / ".runtime")))
     generation_lock = asyncio.Semaphore(2)
 
     @asynccontextmanager
@@ -96,7 +102,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     app = FastAPI(title="AWS BALLAN ADVISORY", docs_url=None, redoc_url=None,
                   openapi_url=None, lifespan=lifespan)
-    app.state.api_token = secrets.token_urlsafe(32)
+    app.state.api_token = deployment.session_secret if deployment else secrets.token_urlsafe(32)
     app.state.repository = repository
     app.state.knowledge_base = kb
     app.state.workspace = workspace
@@ -104,10 +110,20 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     @app.middleware("http")
     async def local_security(request: Request, call_next):
         """Reject DNS rebinding, cross-origin calls, oversized bodies, and untrusted API clients."""
-        if request.url.hostname not in {"127.0.0.1", "localhost"}:
-            return reject("Only local application hosts are allowed.", 403)
+        if deployment:
+            if request.url.netloc != deployment.origin.split('://', 1)[1]:
+                return reject("This application host is not configured.", 403)
+            if not deployment.authorized(request.headers.get('authorization', '')):
+                response = reject("Sign in to the private assessment workspace.", 401)
+                response.headers['WWW-Authenticate'] = 'Basic realm="AWS BALLAN ADVISORY", charset="UTF-8"'
+                return response
+            expected_origin = deployment.origin
+        else:
+            if request.url.hostname not in {"127.0.0.1", "localhost"}:
+                return reject("Only local application hosts are allowed.", 403)
+            expected_origin = str(request.base_url).rstrip("/")
         origin = request.headers.get("origin")
-        if origin and origin != str(request.base_url).rstrip("/"):
+        if origin and origin != expected_origin:
             return reject("Cross-origin requests are not allowed.", 403)
         if request.url.path.startswith("/api/"):
             token = request.headers.get("x-advisory-token", "")
@@ -141,7 +157,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     @app.exception_handler(StorageError)
     async def storage_error(_: Request, error: StorageError):
-        return JSONResponse({"detail": "The local assessment database is unavailable. Check the application data folder and available disk space."}, status_code=500)
+        return JSONResponse({"detail": "The assessment database is unavailable. Check the storage connection and available space."}, status_code=500)
 
     @app.get("/", response_class=HTMLResponse)
     async def index() -> HTMLResponse:
@@ -170,7 +186,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     @app.delete("/api/folders/{folder_id}")
     async def delete_folder(folder_id: str, payload: FolderRemoval) -> dict:
-        return workspace.delete_folder(folder_id, payload.revision, payload.destination_id)
+        return workspace.delete_folder(folder_id, payload.revision)
 
     @app.patch("/api/assessments/{assessment_id}/folder")
     async def move_assessment(assessment_id: str, payload: AssessmentMove) -> dict:
@@ -230,6 +246,8 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     @app.post("/api/evaluate")
     async def evaluate(payload: AssessmentRequest) -> dict:
+        if deployment and not payload.assessment_id:
+            raise HTTPException(status_code=422, detail="Create and save an assessment in a folder before generating its advisory.")
         try:
             scope = kb.normalize_scope(payload.scope)
         except ValueError as error:

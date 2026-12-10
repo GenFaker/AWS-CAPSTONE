@@ -31,9 +31,9 @@ def service_ids(result, conditional=None):
 
 
 def test_matrix_has_five_categories_and_all_risk_dimensions(kb):
-    assert len(kb.questions) == 39
-    assert len(kb.services) == 10
-    assert sum(len(service['risks']) for service in kb.services.values()) == 50
+    assert len(kb.questions) == 40
+    assert len(kb.services) == 11
+    assert sum(len(service['risks']) for service in kb.services.values()) == 55
     assert 'expert validation required' in kb.review_status
     for category in kb.categories:
         controls = [q for q in kb.questions if q.category == category['id'] and q.kind == 'control']
@@ -51,6 +51,8 @@ def test_all_absent_requirements_do_not_invent_services(kb, evaluator):
     ({'storage_static': 'yes', 'network_domain': 'yes', 'network_delivery': 'yes', 'security_tls': 'yes'},
      {'s3', 'route53', 'cloudfront', 'iam', 'acm'}),
     ({'compute_events': 'yes', 'database_keyvalue': 'yes'}, {'lambda', 'dynamodb', 'iam'}),
+    ({'compute_events': 'yes', 'compute_http_api': 'yes'}, {'lambda', 'apigateway', 'iam'}),
+    ({'compute_http_api': 'yes'}, {'apigateway', 'iam'}),
     ({'compute_os': 'yes', 'database_relational': 'yes'}, {'ec2', 'rds', 'iam', 'security_groups'}),
     ({'compute_long_running': 'yes'}, {'ec2', 'iam', 'security_groups'}),
     ({'storage_uploads': 'yes'}, {'s3', 'iam'}),
@@ -65,6 +67,20 @@ def test_expected_service_selection_scenarios(kb, evaluator, requirements, expec
 def test_hybrid_workloads_can_select_both_alternatives(kb, evaluator):
     result = evaluator.evaluate('Hybrid', responses(kb, database_relational='yes', database_keyvalue='yes', compute_os='yes', compute_events='yes'))
     assert {'rds', 'dynamodb', 'ec2', 'lambda'} <= service_ids(result, conditional=False)
+
+
+def test_website_api_guidance_is_scoped_and_based_on_stated_controls(kb, evaluator):
+    result = evaluator.evaluate('Website with accounts', responses(
+        kb, compute_http_api='not_sure', compute_iam='no', compute_monitoring='yes',
+    ))
+    api = next(service for service in result.recommendations if service.service_id == 'apigateway')
+    risks = {risk.id: risk for risk in api.risks}
+    assert api.conditional
+    assert risks['apigateway_1'].status == 'gap'
+    assert 'authorizer' in risks['apigateway_1'].action
+    assert risks['apigateway_4'].status == 'planned'
+    assert 'tokens' in risks['apigateway_4'].action
+    assert 'security_groups' not in service_ids(result)
 
 
 def test_unknown_requirements_remain_conditional(kb, evaluator):
@@ -127,7 +143,7 @@ def test_service_selection_is_independent_of_control_answers(kb, evaluator):
 
 def test_risks_include_curated_actions_and_three_frameworks(kb, evaluator):
     result = evaluator.evaluate('Full workload', {q.id: Answer.YES for q in kb.questions})
-    assert len(result.recommendations) == 10
+    assert len(result.recommendations) == 11
     for service in result.recommendations:
         for risk in service.risks:
             assert risk.action
@@ -207,7 +223,7 @@ def test_no_control_response_does_not_become_planned_or_secure(kb, evaluator):
 def test_unknown_only_workload_does_not_become_confirmed(kb, evaluator):
     values = {q.id: Answer.UNSURE for q in kb.questions}
     result = evaluator.evaluate('All requirements unknown', values)
-    assert len(result.recommendations) == 10
+    assert len(result.recommendations) == 11
     assert all(service.conditional for service in result.recommendations)
     assert all(risk.status == 'unresolved' for service in result.recommendations for risk in service.risks)
 

@@ -1,11 +1,42 @@
 {
-  "version": "0.1.0-draft",
+  "version": "0.2.0-draft",
   "review_status": "Draft instrument — AWS expert validation required",
   "review_metadata": {
     "status": "unvalidated",
     "expert_reviewer": null,
     "reviewed_at": null,
-    "notes": "Derived implementation of capstone scope. The PDF provides a proposed instrument, not a finalized expert-approved rule matrix. All service rules, question phrasing, framework mappings, and sources require qualified AWS expert review."
+    "notes": "Derived implementation of capstone scope. The PDF provides a proposed instrument, not a finalized expert-approved rule matrix. All service rules, question phrasing, framework mappings, and sources require qualified AWS expert review.",
+    "dataset_review": {
+      "source": "CLOUD_VULRABILITES_DATASET.jsonl",
+      "method": "Reviewed unique AWS descriptions relevant to public websites. Selected examples informed defensive checks verified against AWS documentation. Source CVE claims, code, and proofs of concept were excluded.",
+      "risk_examples": {
+        "s3_2": [
+          "VUL001"
+        ],
+        "rds_2": [
+          "VUL011"
+        ],
+        "iam_1": [
+          "VUL014",
+          "VUL201"
+        ],
+        "lambda_3": [
+          "VUL591",
+          "VUL991"
+        ],
+        "apigateway_1": [
+          "VUL020",
+          "VUL413"
+        ],
+        "apigateway_4": [
+          "VUL213",
+          "VUL597"
+        ],
+        "apigateway_5": [
+          "VUL123"
+        ]
+      }
+    }
   },
   "categories": [
     {
@@ -23,7 +54,7 @@
     {
       "id": "compute",
       "name": "Compute",
-      "subtitle": "Amazon EC2 · AWS Lambda",
+      "subtitle": "AWS Lambda · Amazon API Gateway · Amazon EC2",
       "icon": "cpu"
     },
     {
@@ -54,7 +85,7 @@
       "dimension": "Configuration",
       "kind": "requirement",
       "text": "Will the website serve static HTML, CSS, JavaScript, or media assets?",
-      "help": "A static asset requirement can select Amazon S3; a private origin with CloudFront is generally preferable to exposing a bucket."
+      "help": "A private S3 bucket can hold HTML, CSS, JavaScript, and images. CloudFront can deliver public assets over HTTPS using Origin Access Control."
     },
     {
       "id": "storage_uploads",
@@ -78,7 +109,7 @@
       "dimension": "Network Security",
       "kind": "control",
       "text": "Will public bucket access be blocked and object delivery use a deliberately controlled path?",
-      "help": "For public website assets, a private S3 origin with CloudFront Origin Access Control can provide a controlled public delivery path."
+      "help": "For public static assets, use CloudFront Origin Access Control with the regular S3 bucket endpoint. Keep S3 Block Public Access enabled."
     },
     {
       "id": "storage_data",
@@ -165,64 +196,72 @@
       "category": "compute",
       "dimension": "Configuration",
       "kind": "requirement",
-      "text": "Does the application require control of a server operating system or VM?",
-      "help": "Select Yes for custom OS packages, persistent server processes, or a workload requiring a virtual machine."
+      "text": "Does the website backend need its own virtual machine?",
+      "help": "Select Yes if your web application requires an OS-level dependency, a custom runtime, or another reason to run on a virtual machine."
     },
     {
       "id": "compute_events",
       "category": "compute",
       "dimension": "Configuration",
       "kind": "requirement",
-      "text": "Can the application run as event-driven functions within Lambda limits?",
-      "help": "Select Yes for request or event handlers suited to AWS Lambda. Confirm current duration, memory, packaging, and integration limits."
+      "text": "Does your website need short-lived backend functions?",
+      "help": "Select Yes for work such as processing a form submission or generating an upload link. Check that the work fits AWS Lambda's execution and integration limits."
+    },
+    {
+      "id": "compute_http_api",
+      "category": "compute",
+      "dimension": "Configuration",
+      "kind": "requirement",
+      "text": "Does your website need a managed HTTPS API for browser requests?",
+      "help": "Select Yes if you plan to expose a managed API for features such as form submissions, account data, or app actions. A backend already serving its own HTTPS routes may not need API Gateway."
     },
     {
       "id": "compute_long_running",
       "category": "compute",
       "dimension": "Configuration",
       "kind": "requirement",
-      "text": "Will the application run continuously or require jobs beyond Lambda execution limits?",
-      "help": "Select Yes for a long-running workload requiring EC2 among the covered services. Capacity and resilience require additional design."
+      "text": "Will the website need a continuously running backend or work beyond Lambda's execution limits?",
+      "help": "Select Yes for a persistent web server or backend process. EC2 is one option among the services this assessment covers."
     },
     {
       "id": "compute_iam",
       "category": "compute",
       "dimension": "Identity and Access Management",
       "kind": "control",
-      "text": "Will compute use narrowly scoped execution roles rather than embedded access keys?",
-      "help": "Review EC2 instance profiles or Lambda execution roles and the permissions used by deployment automation."
+      "text": "Will backend roles have limited permissions and private API routes require authorization?",
+      "help": "Apply the checks that fit your plan: EC2 instance profiles, Lambda execution roles, API route authorization, and deployment permissions."
     },
     {
       "id": "compute_network",
       "category": "compute",
       "dimension": "Network Security",
       "kind": "control",
-      "text": "Will public exposure and compute network paths be explicitly restricted?",
-      "help": "Review EC2 security groups and subnet placement; for Lambda distinguish function invocation policies from VPC interface traffic."
+      "text": "Will you limit how visitors and services can reach the backend?",
+      "help": "Review who can reach web servers and their origins. Review API endpoints and cross-origin browser access if used. Lambda only needs VPC rules when it connects to a VPC."
     },
     {
       "id": "compute_data",
       "category": "compute",
       "dimension": "Data Security",
       "kind": "control",
-      "text": "Will application secrets, storage encryption, and sensitive runtime data be protected?",
-      "help": "Avoid plaintext credentials in code or deployment files. Use a suitable secrets service and review encryption key permissions."
+      "text": "Will the backend use encrypted connections and protect secrets and sensitive data?",
+      "help": "Use HTTPS for web requests, protect credentials and storage, and keep sensitive values out of responses and logs."
     },
     {
       "id": "compute_monitoring",
       "category": "compute",
       "dimension": "Monitoring",
       "kind": "control",
-      "text": "Will application logs, infrastructure events, and failure alerts be configured and reviewed?",
-      "help": "Define useful log content and retention; avoid writing sensitive values or credentials into logs."
+      "text": "Will you monitor backend and API failures without logging sensitive data?",
+      "help": "Plan what to log, who can see the logs, when logs expire, and who responds to alerts."
     },
     {
       "id": "compute_configuration",
       "category": "compute",
       "dimension": "Configuration",
       "kind": "control",
-      "text": "Will runtime limits, secure defaults, patching responsibilities, and deployment settings be reviewed?",
-      "help": "For EC2 review images, updates, and metadata settings. For Lambda review runtime support, resource limits, and invocation permissions."
+      "text": "Will you review backend and API limits before launch?",
+      "help": "Review supported runtimes, patching, timeouts, concurrency, API throttling, and deployment settings where they apply."
     },
     {
       "id": "network_domain",
@@ -325,8 +364,8 @@
       "category": "security",
       "dimension": "Network Security",
       "kind": "control",
-      "text": "Will security boundaries and trusted administrative or service access paths be restricted?",
-      "help": "Review security group sources and destinations and relevant IAM or certificate access paths. Avoid unnecessary administrative exposure."
+      "text": "Will website components communicate only through the paths they need?",
+      "help": "Restrict website-to-backend and application-to-database access to the intended components using security groups where applicable."
     },
     {
       "id": "security_data",
@@ -396,7 +435,7 @@
           "dimension": "Network Security",
           "title": "Unintended public bucket exposure",
           "description": "Public bucket or access point permissions can bypass the intended website delivery boundary.",
-          "action": "Enable S3 Block Public Access where applicable and use CloudFront Origin Access Control for a private S3 origin.",
+          "action": "Keep S3 Block Public Access enabled. For public static files, use CloudFront with Origin Access Control on the regular S3 bucket endpoint, and limit the bucket policy to the intended distribution.",
           "severity": "high",
           "frameworks": [
             {
@@ -415,7 +454,7 @@
               "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
             }
           ],
-          "aws_doc_url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+          "aws_doc_url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
           "source_question_id": "storage_network"
         },
         {
@@ -541,7 +580,7 @@
           "dimension": "Network Security",
           "title": "Publicly accessible database instance",
           "description": "Public accessibility and broad security group ingress can expose the database to unintended clients.",
-          "action": "Use private subnets where appropriate, review Publicly accessible, and restrict security group ingress to intended application identities or sources.",
+          "action": "Place the website database in private subnets with Publicly accessible disabled. Allow database traffic on its required port from the application security group.",
           "severity": "high",
           "frameworks": [
             {
@@ -560,7 +599,7 @@
               "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
             }
           ],
-          "aws_doc_url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html",
+          "aws_doc_url": "https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/security-public-private.html",
           "source_question_id": "database_network"
         },
         {
@@ -798,7 +837,7 @@
         "compute_os",
         "compute_long_running"
       ],
-      "reason": "Amazon EC2 fits the stated need for operating-system control, persistent server processes, or a workload beyond Lambda execution limits.",
+      "reason": "Amazon EC2 can run a website backend that requires a virtual machine, a persistent web process, or work that exceeds Lambda's execution limits.",
       "risks": [
         {
           "id": "ec2_1",
@@ -830,9 +869,9 @@
         {
           "id": "ec2_2",
           "dimension": "Network Security",
-          "title": "Unnecessary public or administrative ingress",
-          "description": "Broad security group rules and public placement can expose instance management and application ports.",
-          "action": "Restrict inbound and outbound rules to required sources and ports and review private subnet or managed access options.",
+          "title": "Unintended access to web instances",
+          "description": "Direct public access or broad security group rules can expose web instances outside the intended delivery path.",
+          "action": "For a load-balanced public website, receive HTTPS at an Application Load Balancer and allow web and health-check traffic to EC2 only from the load balancer's security group.",
           "severity": "high",
           "frameworks": [
             {
@@ -851,7 +890,7 @@
               "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
             }
           ],
-          "aws_doc_url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-security-groups.html",
+          "aws_doc_url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html",
           "source_question_id": "compute_network"
         },
         {
@@ -1004,7 +1043,7 @@
           "dimension": "Data Security",
           "title": "Exposed runtime secrets or sensitive logs",
           "description": "Secrets in code or environment configuration and sensitive log content can expose application credentials or data.",
-          "action": "Use an appropriate secrets service, review environment-variable encryption and access, and avoid logging sensitive values.",
+          "action": "Keep application secrets in a secrets service. Exclude credentials, tokens, and sensitive form values from logs. Consider a CloudWatch Logs data protection policy as an additional safeguard.",
           "severity": "high",
           "frameworks": [
             {
@@ -1023,7 +1062,7 @@
               "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
             }
           ],
-          "aws_doc_url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-envvars-encryption.html",
+          "aws_doc_url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html",
           "source_question_id": "compute_data"
         },
         {
@@ -1078,6 +1117,151 @@
             }
           ],
           "aws_doc_url": "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html",
+          "source_question_id": "compute_configuration"
+        }
+      ]
+    },
+    "apigateway": {
+      "name": "Amazon API Gateway",
+      "category": "compute",
+      "any_yes": [
+        "compute_http_api"
+      ],
+      "reason": "Amazon API Gateway provides a managed HTTPS entry point for website features that call a separate backend.",
+      "risks": [
+        {
+          "id": "apigateway_1",
+          "dimension": "Identity and Access Management",
+          "title": "Unprotected private API routes",
+          "description": "A route without the intended authorization can expose data or actions to unintended callers.",
+          "action": "Use an authorizer on every route that requires a signed-in caller. For JWT authorization, verify the issuer, audience, and route scopes. Enforce per-user data permissions in the backend.",
+          "severity": "high",
+          "frameworks": [
+            {
+              "framework": "AWS Well-Architected Framework Security Pillar",
+              "reference": "SEC03 — Permissions management",
+              "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/permissions-management.html"
+            },
+            {
+              "framework": "CIS AWS Foundations Benchmark",
+              "reference": "Identity and access management (thematic; verify the adopted benchmark edition)",
+              "url": "https://www.cisecurity.org/benchmark/amazon_web_services"
+            },
+            {
+              "framework": "NIST Cybersecurity Framework 2.0",
+              "reference": "PR.AA — Identity Management, Authentication, and Access Control",
+              "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
+            }
+          ],
+          "aws_doc_url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+          "source_question_id": "compute_iam"
+        },
+        {
+          "id": "apigateway_2",
+          "dimension": "Network Security",
+          "title": "Unreviewed API endpoints and browser origins",
+          "description": "Unplanned endpoints and overly broad browser access can expose more of the application than intended.",
+          "action": "Inventory exposed routes and endpoints. For a separate frontend origin, configure CORS for the intended HTTPS origins, methods, and headers. Keep route authorization in place.",
+          "severity": "medium",
+          "frameworks": [
+            {
+              "framework": "AWS Well-Architected Framework Security Pillar",
+              "reference": "SEC05 — Network protection",
+              "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/network-protection.html"
+            },
+            {
+              "framework": "CIS AWS Foundations Benchmark",
+              "reference": "Network access controls (thematic; verify the adopted benchmark edition)",
+              "url": "https://www.cisecurity.org/benchmark/amazon_web_services"
+            },
+            {
+              "framework": "NIST Cybersecurity Framework 2.0",
+              "reference": "PR.IR — Technology Infrastructure Resilience",
+              "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
+            }
+          ],
+          "aws_doc_url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html",
+          "source_question_id": "compute_network"
+        },
+        {
+          "id": "apigateway_3",
+          "dimension": "Data Security",
+          "title": "Sensitive API requests or responses",
+          "description": "Putting secrets in URLs or returning unnecessary personal data increases the risk of disclosure.",
+          "action": "Use the HTTPS API endpoint and keep credentials and sensitive data out of URLs. Return only the fields the caller needs and review protection of any sensitive responses served through a cache.",
+          "severity": "high",
+          "frameworks": [
+            {
+              "framework": "AWS Well-Architected Framework Security Pillar",
+              "reference": "SEC08 / SEC09 — Protecting data at rest and in transit",
+              "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/data-protection.html"
+            },
+            {
+              "framework": "CIS AWS Foundations Benchmark",
+              "reference": "Data protection and encryption (thematic; verify the adopted benchmark edition)",
+              "url": "https://www.cisecurity.org/benchmark/amazon_web_services"
+            },
+            {
+              "framework": "NIST Cybersecurity Framework 2.0",
+              "reference": "PR.DS — Data Security",
+              "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
+            }
+          ],
+          "aws_doc_url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-publish.html",
+          "source_question_id": "compute_data"
+        },
+        {
+          "id": "apigateway_4",
+          "dimension": "Monitoring",
+          "title": "Insufficient or sensitive API access logs",
+          "description": "Missing access logs obstruct diagnosis. Logs that include sensitive fields can expose user information.",
+          "action": "Enable access logging for each deployed stage. Record useful request identifiers, route names, and status codes while excluding credentials, tokens, and sensitive form data.",
+          "severity": "medium",
+          "frameworks": [
+            {
+              "framework": "AWS Well-Architected Framework Security Pillar",
+              "reference": "SEC04 — Detection",
+              "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/detection.html"
+            },
+            {
+              "framework": "CIS AWS Foundations Benchmark",
+              "reference": "Logging and monitoring (thematic; verify the adopted benchmark edition)",
+              "url": "https://www.cisecurity.org/benchmark/amazon_web_services"
+            },
+            {
+              "framework": "NIST Cybersecurity Framework 2.0",
+              "reference": "DE.CM — Continuous Monitoring",
+              "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
+            }
+          ],
+          "aws_doc_url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html",
+          "source_question_id": "compute_monitoring"
+        },
+        {
+          "id": "apigateway_5",
+          "dimension": "Configuration",
+          "title": "Unreviewed API request limits",
+          "description": "An API without appropriate rate and burst targets can overload the website backend.",
+          "action": "Set stage or route throttling targets based on expected traffic and backend capacity. Monitor throttled requests and define how clients should handle HTTP 429 responses.",
+          "severity": "medium",
+          "frameworks": [
+            {
+              "framework": "AWS Well-Architected Framework Security Pillar",
+              "reference": "SEC01 — Secure operation and configuration",
+              "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/operate-your-workload-securely.html"
+            },
+            {
+              "framework": "CIS AWS Foundations Benchmark",
+              "reference": "Secure configuration and review (thematic; verify the adopted benchmark edition)",
+              "url": "https://www.cisecurity.org/benchmark/amazon_web_services"
+            },
+            {
+              "framework": "NIST Cybersecurity Framework 2.0",
+              "reference": "PR.PS — Platform Security",
+              "url": "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf"
+            }
+          ],
+          "aws_doc_url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-throttling.html",
           "source_question_id": "compute_configuration"
         }
       ]
@@ -1386,7 +1570,7 @@
           "dimension": "Identity and Access Management",
           "title": "Excessive privileges or weak human authentication",
           "description": "Broad policies, weak human authentication, and shared administrator credentials can enable unauthorized AWS access.",
-          "action": "Prefer federation and temporary credentials, enforce appropriate MFA for humans, protect root access, and apply least privilege.",
+          "action": "Use federated, MFA-protected access for people and temporary roles for workloads. Scope actions and resources where supported, and review broad policies with IAM Access Analyzer.",
           "severity": "high",
           "frameworks": [
             {
@@ -1703,7 +1887,7 @@
           "dimension": "Network Security",
           "title": "Unnecessary inbound or outbound access",
           "description": "Broad sources, destinations, ports, or protocols can expose VPC-attached resources to unintended traffic.",
-          "action": "Allow only required traffic; restrict administrative access, prefer appropriate security group references, and review egress needs.",
+          "action": "Allow only the traffic needed between the website's load balancer, application, and database. Use security group references where supported and review egress.",
           "severity": "high",
           "frameworks": [
             {
