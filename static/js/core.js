@@ -75,7 +75,7 @@ async function currentUser() {
   } catch { return null; }
 }
 
-/* Header: brand on the left, the main link and a settings menu in the right corner. */
+/* Header: a floating bar with the brand, a pill of main links, and a settings menu in the corner. */
 const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4Z"/></svg>`;
 
 function renderHeader(user) {
@@ -85,8 +85,11 @@ function renderHeader(user) {
   const link = (href, label) => `<a href="${href}"${here === href ? ' aria-current="page"' : ''}>${label}</a>`;
   const item = (href, label, hint) => `<a role="menuitem" href="${href}"${here === href ? ' aria-current="page"' : ''}>${label}<small>${hint}</small></a>`;
   const initials = user ? user.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase() : '';
-  const links = user
-    ? link('/app', 'Assessments') + `<div class="menu">
+  const pill = user
+    ? link('/', 'Home') + link('/app', 'Assessments')
+    : link('/', 'Home') + '<a href="/#hosting">Hosting options</a>';
+  const actions = user
+    ? `<div class="menu">
         <button type="button" class="icon-btn" id="settings-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" title="Settings">${GEAR}<span class="sr-only">Settings</span></button>
         <div class="menu-panel" id="settings-menu" role="menu" hidden>
           <div class="menu-who"><span class="avatar">${esc(initials)}</span><span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span>${user.role === 'admin' ? '<span class="role-tag">admin</span>' : ''}</div>
@@ -94,10 +97,14 @@ function renderHeader(user) {
           ${user.role === 'admin' ? item('/admin', 'Admin dashboard', 'Users, folders and records') : ''}
           <button type="button" role="menuitem" class="menu-logout" id="logout">Log out</button>
         </div></div>`
-    : link('/login', 'Log in') + '<a class="btn btn-primary btn-sm" href="/signup">Get started</a>';
-  header.innerHTML = `<div class="container">
+    : `<a class="nav-login" href="/login"${here === '/login' ? ' aria-current="page"' : ''}>Log in</a><a class="btn btn-primary btn-sm" href="/signup">Get started</a>`;
+  header.innerHTML = `<div class="topbar-inner">
     <a class="brand" href="/" aria-label="AWS Web Advisory home">${LOGO}<span class="brand-text">AWS Web Advisory<small>secure · plan · launch</small></span></a>
-    <nav class="nav" aria-label="Main">${links}</nav></div>`;
+    <nav class="nav-pill${user ? '' : ' guest'}" aria-label="Main">${pill}</nav>
+    <div class="nav-actions">${actions}</div></div>`;
+  const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
   $('#logout')?.addEventListener('click', async () => {
     try { await api.post('/api/auth/logout'); } finally { location.href = '/'; }
   });
