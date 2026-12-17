@@ -412,99 +412,56 @@ async function generate() {
   }
 }
 
-/* Action plan: an input → process → output graph.
-   The top row is the pipeline (your answers → three stages of work → launch). Selecting a
-   stage draws its graph below: the stage, the AWS services involved, and each task, joined
-   by lines. Tasks link down to the full explanation in the details. */
+/* Step guide: each step of work drawn as a graph. The step card branches with curved
+   lines to the AWS services involved, and each service branches to its tasks. Tasks link
+   down to the full explanation in the details. */
 const riskAnchor = (service, risk) => `risk-${service.service_id}-${service.risks.indexOf(risk)}`;
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2 };
 
-function planModel(report) {
+function planStages(report) {
   const branches = status => report.recommendations
     .map(service => ({ service, risks: service.risks.filter(r => r.status === status).sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]) }))
     .filter(branch => branch.risks.length);
-  const stages = [
-    { id: 'gap', tone: 'red', step: 'Step 1', title: 'Close the gaps', lead: 'These protections are missing from your plan. Fix them before launch, highest priority first.', branches: branches('gap') },
-    { id: 'unresolved', tone: 'amber', step: 'Step 2', title: 'Settle open questions', lead: 'You answered "Not sure" here. Decide each one and note what you chose.', branches: branches('unresolved') },
-    { id: 'planned', tone: 'teal', step: 'Step 3', title: 'Verify planned controls', lead: 'You said you will do these. Check each one is really switched on in AWS.', branches: branches('planned') },
-  ];
-  stages.forEach(stage => { stage.tasks = stage.branches.flatMap(b => b.risks); });
-  const answers = Object.values(report.answers || {});
-  return { report, stages, answers };
+  return [
+    { tone: 'red', title: 'Close the gaps', lead: 'These protections are missing from your plan. Fix them before launch, highest priority first.', branches: branches('gap') },
+    { tone: 'amber', title: 'Settle open questions', lead: 'You answered "Not sure" here. Decide each one and note what you chose.', branches: branches('unresolved') },
+    { tone: 'teal', title: 'Verify planned controls', lead: 'You said you will do these. Check each one is really switched on in AWS.', branches: branches('planned') },
+  ].map(stage => ({ ...stage, tasks: stage.branches.flatMap(b => b.risks) })).filter(stage => stage.tasks.length);
 }
 
-function severityBar(tasks) {
-  if (!tasks.length) return '<span class="sevbar sevbar-none"></span>';
-  return `<span class="sevbar">${tasks.map(t => `<i class="sev-${esc(t.severity)}"></i>`).join('')}</span>`;
+function stepGraph(stage, number) {
+  const root = `step-${number}`;
+  const svc = service => `${root}-${service.service_id}`;
+  return `<div class="guide-step">
+    <div class="graph tone-${stage.tone}" data-graph>
+      <div class="g-root"><div class="gnode groot" id="${root}"><span class="step-badge">${number}</span><span class="pnode-kicker">Step ${number}</span><strong>${esc(stage.title)}</strong>
+        <small>${esc(stage.lead)}</small>
+        <span class="sevbar">${stage.tasks.map(t => `<i class="sev-${esc(t.severity)}"></i>`).join('')}</span>
+        <span class="root-count">${stage.tasks.length} ${stage.tasks.length === 1 ? 'task' : 'tasks'}</span></div></div>
+      <div class="g-rows">${stage.branches.map(({ service, risks }) => `<div class="g-row">
+        <div class="gnode gsvc" id="${svc(service)}" data-from="${root}"><strong>${esc(service.name)}</strong><span class="n">${risks.length}</span></div>
+        <div class="g-tasks">${risks.map(risk => `<button type="button" class="gnode gtask" data-from="${svc(service)}" data-risk="${riskAnchor(service, risk)}">
+          <span class="sev sev-${esc(risk.severity)}"></span><span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small></span><span class="go" aria-hidden="true">&rarr;</span></button>`).join('')}</div>
+      </div>`).join('')}</div>
+    </div></div>`;
 }
 
 function actionPlan(report) {
-  const model = planModel(report);
-  const open = model.stages.filter(s => s.tasks.length).length;
-  const node = (id, tone, kicker, title, meta, bar, done = false) => `<button type="button" class="pnode tone-${tone}${done ? ' is-done' : ''}" data-stage="${id}" aria-pressed="false">
-      <span class="pnode-kicker">${kicker}</span><strong>${title}</strong><span class="pnode-meta">${meta}</span>${bar}</button>`;
-  const link = '<span class="plink" aria-hidden="true"><i></i></span>';
-  const stageNodes = model.stages.map(s => node(s.id, s.tone, s.step, esc(s.title),
-    s.tasks.length ? `${s.tasks.length} ${s.tasks.length === 1 ? 'task' : 'tasks'}` : 'Nothing to do &#10003;', severityBar(s.tasks), !s.tasks.length));
-  const gaps = model.stages[0].tasks.length + model.stages[1].tasks.length;
+  const stages = planStages(report);
   return `<section class="card plan" id="plan">
-    <div class="plan-head"><span class="eyebrow">// your action plan</span><h2>From plan to launch</h2>
-      <p>Your answers go in, three stages of work happen, and a launch-ready site comes out. Click a stage to see its graph of services and tasks.</p>
+    <div class="plan-head"><span class="eyebrow">// your step guide</span><h2>What to do next</h2>
+      <p>${stages.length ? 'Follow the steps in order. Each step branches to the AWS services involved and then to the tasks. Click a task to open its full explanation and AWS guide.' : 'No gaps, open questions or planned controls to follow up. Your stated plan is clear.'}</p>
       <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div></div>
-    <div class="pipeline">
-      <span class="band band-input">Input</span><span class="band band-process">Process</span><span class="band band-output">Output</span>
-      ${node('input', 'ink', 'Your plan', 'Answers', `${model.answers.length} answered · ${report.recommendations.length} services`, '<span class="sevbar sevbar-none"></span>')}
-      ${link}${stageNodes.join(link)}${link}
-      ${node('output', 'launch', 'Result', gaps ? 'Launch when clear' : 'Ready to launch', gaps ? `${gaps} ${gaps === 1 ? 'item' : 'items'} to clear` : 'No gaps or open questions', '<span class="sevbar sevbar-none"></span>', !gaps)}
-    </div>
-    <div class="stage" id="stage" aria-live="polite"></div>
-    <p class="plan-foot">${open ? 'Work through the stages left to right.' : 'Every stage is clear.'} This advisory is final. For a separate change, start a new assessment.</p>
+    <div class="guide">${stages.map((stage, index) => stepGraph(stage, index + 1)).join('')}</div>
+    <p class="plan-foot">This advisory is final. For a separate change, start a new assessment.</p>
   </section>`;
 }
 
-function stageGraph(model, id) {
-  const { report, stages } = model;
-  const taskNode = (service, risk) => `<button type="button" class="gnode gtask" data-from="svc-${esc(service.service_id)}" data-risk="${riskAnchor(service, risk)}">
-      <span class="sev sev-${esc(risk.severity)}"></span><span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small></span><span class="go" aria-hidden="true">&rarr;</span></button>`;
-  if (id === 'input') {
-    const label = Object.fromEntries(ANSWERS);
-    const tally = ANSWERS.map(([value]) => [value, model.answers.filter(a => a === value).length]).filter(([, n]) => n);
-    return `<div class="graph tone-ink">
-      <div class="g-root"><div class="gnode groot" id="g-root"><span class="pnode-kicker">Input</span><strong>Your answers</strong>
-        <ul class="root-tally">${tally.map(([value, n]) => `<li><span>${esc(label[value])}</span><b>${n}</b></li>`).join('')}</ul></div></div>
-      <div class="g-rows">${report.recommendations.map(s => `<div class="g-row"><div class="gnode gsvc" id="svc-${esc(s.service_id)}" data-from="g-root"><strong>${esc(s.name)}</strong>${s.conditional ? '<span class="n">conditional</span>' : ''}</div>
-        <div class="g-tasks"><div class="gnode gnote" data-from="svc-${esc(s.service_id)}">${esc(s.reason)}</div></div></div>`).join('')
-        || '<div class="gnode gnote">Your answers did not call for any of the covered services.</div>'}</div></div>`;
-  }
-  if (id === 'output') {
-    const gates = [
-      ['Control gaps closed', stages[0].tasks.length, 'gap'],
-      ['Open questions settled', stages[1].tasks.length, 'unresolved'],
-      ['Planned controls verified in AWS', stages[2].tasks.length, 'planned'],
-    ];
-    return `<div class="graph converge tone-launch">
-      <div class="g-rows">${gates.map(([title, n, stage], i) => `<div class="g-row"><button type="button" class="gnode gate ${!n ? 'is-clear' : i < 2 ? 'is-open' : 'is-verify'}" id="gate-${i}" data-goto="${stage}">
-        <span class="gate-mark" aria-hidden="true">${!n ? '&#10003;' : i < 2 ? '!' : '&#8635;'}</span><span class="grow"><strong>${title}</strong>
-        <small>${i === 2 ? `${n} to check before going live` : n ? `${n} left · open step ${i + 1}` : 'Done'}</small></span></button></div>`).join('')}</div>
-      <div class="g-root"><div class="gnode groot" id="g-root" data-from="gate-0 gate-1 gate-2"><span class="pnode-kicker">Output</span><strong>Launch</strong>
-        <small>Go live once the first two are done and every planned control is on.</small></div></div></div>`;
-  }
-  const stage = stages.find(s => s.id === id);
-  if (!stage.tasks.length) {
-    return `<div class="graph tone-${stage.tone}"><div class="g-root"><div class="gnode groot is-done"><span class="pnode-kicker">${stage.step}</span><strong>${esc(stage.title)}</strong><small>Nothing to do here.</small></div></div></div>`;
-  }
-  return `<div class="graph tone-${stage.tone}">
-    <div class="g-root"><div class="gnode groot" id="g-root"><span class="pnode-kicker">${stage.step}</span><strong>${esc(stage.title)}</strong><small>${esc(stage.lead)}</small>${severityBar(stage.tasks)}</div></div>
-    <div class="g-rows">${stage.branches.map(({ service, risks }) => `<div class="g-row">
-      <div class="gnode gsvc" id="svc-${esc(service.service_id)}" data-from="g-root"><strong>${esc(service.name)}</strong><span class="n">${risks.length}</span></div>
-      <div class="g-tasks">${risks.map(risk => taskNode(service, risk)).join('')}</div></div>`).join('')}</div></div>`;
-}
-
-/* Lines between graph nodes: every [data-from] node gets a curve from each source. */
+/* Lines between graph nodes: every [data-from] node gets a curve from its source. */
 function drawEdges(graph) {
   graph.querySelector('svg.edges')?.remove();
+  if (getComputedStyle(graph).flexDirection === 'column') return;
   const box = graph.getBoundingClientRect();
-  if (box.width < 720) return;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'edges');
   svg.setAttribute('aria-hidden', 'true');
@@ -512,67 +469,55 @@ function drawEdges(graph) {
   svg.setAttribute('height', box.height);
   svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
   graph.querySelectorAll('[data-from]').forEach(target => {
-    target.dataset.from.split(' ').forEach(sourceId => {
-      const source = graph.querySelector(`#${CSS.escape(sourceId)}`);
-      if (!source) return;
-      const a = source.getBoundingClientRect();
-      const b = target.getBoundingClientRect();
-      const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
-      const x2 = b.left - box.left, y2 = b.top + b.height / 2 - box.top;
-      const bend = Math.max(24, (x2 - x1) / 2);
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
-      path.setAttribute('pathLength', '1');
-      path.setAttribute('class', 'edge');
-      path.dataset.a = sourceId;
-      path.dataset.b = target.id || target.dataset.risk || '';
-      svg.append(path);
-      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      dot.setAttribute('cx', x2); dot.setAttribute('cy', y2); dot.setAttribute('r', '3.5');
-      dot.setAttribute('class', 'edge-dot');
-      svg.append(dot);
-    });
+    const source = graph.querySelector(`#${CSS.escape(target.dataset.from)}`);
+    if (!source) return;
+    const a = source.getBoundingClientRect();
+    const b = target.getBoundingClientRect();
+    const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
+    const x2 = b.left - box.left, y2 = b.top + b.height / 2 - box.top;
+    const bend = Math.max(24, (x2 - x1) / 2);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
+    path.setAttribute('pathLength', '1');
+    path.setAttribute('class', 'edge');
+    path.dataset.a = target.dataset.from;
+    path.dataset.b = target.id || '';
+    svg.append(path);
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', x2); dot.setAttribute('cy', y2); dot.setAttribute('r', '3.5');
+    dot.setAttribute('class', 'edge-dot');
+    svg.append(dot);
   });
   graph.prepend(svg);
 }
 
-/* Hovering a service lights up its lines and tasks and dims the rest. */
+/* Hovering a service or task lights up its branch and dims the rest of that step. */
 function highlight(graph, node) {
   graph.classList.toggle('focusing', Boolean(node));
   graph.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
   if (!node) return;
-  const id = node.id || node.dataset.from;
   const svc = node.classList.contains('gsvc') ? node.id : node.dataset.from;
   node.classList.add('hl');
   graph.querySelectorAll(`#${CSS.escape(svc)}, [data-from="${svc}"]`).forEach(el => el.classList.add('hl'));
   graph.querySelectorAll('path.edge').forEach(path => {
-    if (path.dataset.a === svc || path.dataset.b === svc || path.dataset.a === id) path.classList.add('hl');
+    if (path.dataset.a === svc || path.dataset.b === svc) path.classList.add('hl');
   });
 }
 
-function initPlan(report) {
+function initPlan() {
   const plan = $('#plan');
   if (!plan) return;
-  const model = planModel(report);
-  const stage = $('#stage');
-  let observer;
-  const select = id => {
-    $$('.pnode', plan).forEach(n => n.setAttribute('aria-pressed', String(n.dataset.stage === id)));
-    stage.innerHTML = stageGraph(model, id);
-    const graph = $('.graph', stage);
-    requestAnimationFrame(() => drawEdges(graph));
-    observer?.disconnect();
-    observer = new ResizeObserver(() => drawEdges(graph));
-    observer.observe(graph);
-  };
+  const graphs = $$('[data-graph]', plan);
+  const redraw = () => graphs.forEach(drawEdges);
+  requestAnimationFrame(redraw);
+  new ResizeObserver(redraw).observe($('.guide', plan));
+  graphs.forEach(graph => {
+    graph.addEventListener('mouseover', event => highlight(graph, event.target.closest('.gsvc, .gtask')));
+    graph.addEventListener('mouseleave', () => highlight(graph, null));
+  });
   plan.addEventListener('click', event => {
-    const pnode = event.target.closest('.pnode');
-    if (pnode) { select(pnode.dataset.stage); return; }
-    const gate = event.target.closest('[data-goto]');
-    if (gate) { select(gate.dataset.goto); return; }
     const task = event.target.closest('[data-risk]');
-    if (!task) return;
-    const target = document.getElementById(task.dataset.risk);
+    const target = task && document.getElementById(task.dataset.risk);
     if (!target) return;
     target.open = true;
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -580,15 +525,10 @@ function initPlan(report) {
     void target.offsetWidth;
     target.classList.add('flash');
   });
-  stage.addEventListener('mouseover', event => {
-    const node = event.target.closest('.gsvc, .gtask');
-    highlight($('.graph', stage), node);
-  });
-  stage.addEventListener('mouseleave', () => highlight($('.graph', stage), null));
-  select(model.stages.find(s => s.tasks.length)?.id || 'output');
 }
 
-/* Advisory report --------------------------------------------------------------- */async function renderReport(id) {
+/* Advisory report --------------------------------------------------------------- */
+async function renderReport(id) {
   const { report, assessment_id: assessmentId } = await api.get(`/api/reports/${id}`);
   const risks = report.recommendations.flatMap(s => s.risks);
   const count = status => risks.filter(r => r.status === status).length;
