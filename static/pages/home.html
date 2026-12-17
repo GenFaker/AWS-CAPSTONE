@@ -3,55 +3,82 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BALLAN Advisory · Plan and secure your website on AWS</title>
+  <title>AWS Web Advisory · Plan and secure your website on AWS</title>
   <meta name="description" content="Choose an AWS hosting approach for your website and get a security checklist before launch.">
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/site.css">
   <script src="/static/js/core.js" defer></script>
 </head>
-<body data-auto-header>
+<body class="home" data-auto-header>
   <header class="topbar" id="site-header"></header>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow">// pre-launch security review</span>
+        <h1>Ship your website on AWS with the <em>gaps already closed</em>.</h1>
+        <p>Pick a hosting approach, answer a short checklist about the services you plan to use, and get an advisory that ranks every control gap and links the official AWS fix.</p>
+        <div class="row wrap hero-actions">
+          <a class="btn btn-primary btn-lg" href="/signup">Start an assessment</a>
+          <a class="btn btn-ghost btn-lg" href="#hosting">Explore hosting options</a>
+        </div>
+        <ul class="hero-facts">
+          <li><strong>11</strong> AWS services</li>
+          <li><strong>5</strong> risk dimensions</li>
+          <li><strong>3</strong> framework mappings</li>
+        </ul>
+      </div>
+      <figure class="console" aria-label="Example advisory output">
+        <div class="console-bar"><i></i><i></i><i></i><span>advisory · example output</span></div>
+        <pre><span class="c-dim">$</span> advisory run <span class="c-dim">--scope</span> full-site
+<span class="c-dim">  scanning stated plan · 25 controls</span>
+
+<span class="c-red">  ✗ GAP   </span> API Gateway authorizer      <span class="c-dim">high</span>
+<span class="c-amb">  ? OPEN  </span> RDS public access           <span class="c-dim">high</span>
+<span class="c-grn">  ✓ PLAN  </span> S3 Block Public Access      <span class="c-dim">high</span>
+<span class="c-grn">  ✓ PLAN  </span> CloudFront HTTPS only       <span class="c-dim">med</span>
+<span class="c-grn">  ✓ PLAN  </span> Lambda least privilege      <span class="c-dim">med</span>
+
+<span class="c-dim">  1 gap · 1 to clarify · report saved</span><span class="cursor"></span></pre>
+      </figure>
+    </div>
+  </section>
+
   <main>
     <div class="container">
-      <section class="hero">
-        <h1>Plan and secure your website on AWS</h1>
-        <p>Pick a hosting approach, answer a short checklist about the AWS services you plan to use, and get a security advisory with the actions to take before launch.</p>
-        <div class="row wrap">
-          <a class="btn btn-primary" href="/signup">Create a free account</a>
-          <a class="btn" href="/login">Log in</a>
-        </div>
-      </section>
-
-      <section class="section">
+      <section class="section" id="hosting">
+        <span class="eyebrow">// 01 · architecture</span>
         <h2>Choose how to host</h2>
-        <p>Three common ways to run a website on AWS, with the first steps for each.</p>
+        <p class="section-lead">Three common ways to run a website on AWS, with the first secure steps for each.</p>
         <div class="grid-3">
-          <article class="card card-body option">
+          <article class="card option">
+            <span class="option-tag">static</span>
             <h3>Static site</h3>
             <p class="muted small">Portfolio, landing page, or documentation.</p>
-            <div class="path"><span>Browser</span><span>CloudFront</span><span>Private S3 bucket</span></div>
+            <div class="path"><span>Browser</span><span>CloudFront</span><span>Private S3</span></div>
             <ul>
-              <li>Upload your built files to a private S3 bucket with Block Public Access on.</li>
-              <li>Serve them through CloudFront over HTTPS using Origin Access Control. <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/getting-started-secure-static-website-cloudformation-template.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
-              <li>For a custom domain, use an ACM certificate in US East (N. Virginia). <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/getting-started-cloudfront-overview.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
+              <li>Upload built files to a private S3 bucket with Block Public Access on.</li>
+              <li>Serve them through CloudFront over HTTPS with Origin Access Control. <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/getting-started-secure-static-website-cloudformation-template.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
+              <li>For a custom domain, request the ACM certificate in US East (N. Virginia). <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/getting-started-cloudfront-overview.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
             </ul>
           </article>
-          <article class="card card-body option">
+          <article class="card option">
+            <span class="option-tag">serverless</span>
             <h3>Serverless web app</h3>
             <p class="muted small">Forms, user accounts, or app data.</p>
             <div class="path"><span>Website</span><span>API Gateway</span><span>Lambda</span><span>DynamoDB</span></div>
             <ul>
               <li>Publish the frontend with CloudFront over a private S3 bucket.</li>
-              <li>Add an authorizer to routes that need sign-in and give each function only the permissions it needs. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
+              <li>Put an authorizer on routes that need sign-in and scope each function's permissions. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
               <li>Turn on API access logs and keep credentials out of them. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
             </ul>
           </article>
-          <article class="card card-body option">
+          <article class="card option">
+            <span class="option-tag">server</span>
             <h3>Site with a web server</h3>
             <p class="muted small">Custom runtime or a persistent backend.</p>
             <div class="path"><span>Browser</span><span>Load Balancer</span><span>EC2</span><span>RDS</span></div>
             <ul>
-              <li>Terminate HTTPS on an Application Load Balancer in front of your EC2 instances.</li>
+              <li>Terminate HTTPS on an Application Load Balancer in front of EC2.</li>
               <li>Allow app traffic only from the load balancer's security group. <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
               <li>Keep RDS in private subnets with public access off. <a href="https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/security-public-private.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
             </ul>
@@ -60,16 +87,21 @@
       </section>
 
       <section class="section">
+        <span class="eyebrow">// 02 · workflow</span>
         <h2>How it works</h2>
-        <p>Your assessments are saved to your account.</p>
+        <p class="section-lead">Every assessment and advisory is saved to your account.</p>
         <ol class="steps">
-          <li><h3>Create an assessment</h3><p>Cover your whole site, a few service categories, or a single AWS service.</p></li>
+          <li><h3>Scope it</h3><p>Cover the whole site, a few service categories, or a single AWS service.</p></li>
           <li><h3>Answer the checklist</h3><p>Yes, No, Not sure, or Not applicable for each requirement and security control.</p></li>
-          <li><h3>Get your advisory</h3><p>See control gaps by priority, the recommended action, and the official AWS guide. Export it as Markdown or text.</p></li>
+          <li><h3>Close the gaps</h3><p>See gaps by priority with the fix and the AWS guide. Export to Markdown or text.</p></li>
         </ol>
+      </section>
+
+      <section class="cta">
+        <div><h2>Review your launch plan before you deploy.</h2><p>Free account. No AWS credentials needed.</p></div>
+        <a class="btn btn-primary btn-lg" href="/signup">Create an account</a>
       </section>
     </div>
   </main>
-  <footer class="footer"><div class="container">BALLAN Advisory · Cybersecurity capstone. Advisories describe your stated plan, not a live scan of your AWS account, and still need expert review.</div></footer>
 </body>
 </html>

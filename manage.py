@@ -44,7 +44,7 @@ def ask_password() -> str:
 
 def main() -> None:
     load_dotenv()
-    parser = argparse.ArgumentParser(description="Manage BALLAN Advisory accounts.")
+    parser = argparse.ArgumentParser(description="Manage AWS Web Advisory accounts.")
     commands = parser.add_subparsers(dest="command", required=True)
     create = commands.add_parser("create-admin", help="Create an admin account, or promote an existing one.")
     create.add_argument("--email", required=True)

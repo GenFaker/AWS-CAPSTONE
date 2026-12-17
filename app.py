@@ -1,4 +1,4 @@
-"""BALLAN Advisory: plan an AWS website and review its security before launch.
+"""AWS Web Advisory: plan an AWS website and review its security before launch.
 
 Accounts have a role of "customer" or "admin". Customers manage their own
 folders, assessments, and advisories. Admins also get /admin, a dashboard for
@@ -102,7 +102,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     limiter = LoginLimiter()
     cookie_name = "__Host-session" if settings.cookie_secure else "session"
 
-    app = FastAPI(title="BALLAN Advisory", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="AWS Web Advisory", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.knowledge_base = kb
     app.state.workspace = workspace
@@ -512,7 +512,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
 def main() -> None:
     load_dotenv()
-    parser = argparse.ArgumentParser(description="BALLAN Advisory web app")
+    parser = argparse.ArgumentParser(description="AWS Web Advisory web app")
     parser.add_argument("--port", type=int, default=8767)
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
@@ -524,7 +524,7 @@ def main() -> None:
         server_socket.close()
         parser.exit(1, "Could not open the port. Close the other server or choose another --port.\n")
     application = create_app()
-    print(f"BALLAN Advisory is running at http://127.0.0.1:{server_socket.getsockname()[1]}", flush=True)
+    print(f"AWS Web Advisory is running at http://127.0.0.1:{server_socket.getsockname()[1]}", flush=True)
     uvicorn.Server(uvicorn.Config(application, log_level="warning", access_log=False)).run(sockets=[server_socket])
 
 

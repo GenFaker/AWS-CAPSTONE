@@ -81,21 +81,36 @@ function renderHeader(user) {
   if (!header) return;
   const here = location.pathname;
   const link = (href, label) => `<a href="${href}"${here === href ? ' aria-current="page"' : ''}>${label}</a>`;
+  const initials = user ? user.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase() : '';
   const links = user
     ? link('/app', 'Assessments') + (user.role === 'admin' ? link('/admin', 'Admin') : '') + link('/account', 'Account')
-      + '<button type="button" class="link" id="logout">Log out</button>'
-    : link('/login', 'Log in') + '<a class="btn btn-primary btn-sm" href="/signup">Sign up</a>';
+      + `<span class="nav-user" title="${esc(user.email)}"><span class="avatar">${esc(initials)}</span>${user.role === 'admin' ? '<span class="role-tag">admin</span>' : ''}</span>`
+      + '<button type="button" class="btn btn-ghost btn-sm" id="logout">Log out</button>'
+    : link('/login', 'Log in') + '<a class="btn btn-primary btn-sm" href="/signup">Get started</a>';
   header.innerHTML = `<div class="container">
-    <a class="brand" href="/"><span class="brand-mark">B</span><span>BALLAN Advisory<small>AWS WEBSITE PLANNER</small></span></a>
+    <a class="brand" href="/" aria-label="AWS Web Advisory home">${LOGO}<span class="brand-text">AWS Web Advisory<small>secure · plan · launch</small></span></a>
     <nav class="nav" aria-label="Main">${links}</nav></div>`;
   $('#logout')?.addEventListener('click', async () => {
     try { await api.post('/api/auth/logout'); } finally { location.href = '/'; }
   });
 }
 
+const LOGO = `<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 8 13v17c0 15 10.5 25.5 24 30 13.5-4.5 24-15 24-30V13Z" fill="#0d1a2b" stroke="#ff9900" stroke-width="3.5" stroke-linejoin="round"/><path d="M21 40h22a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-3 16Z" fill="none" stroke="#e6edf5" stroke-width="3" stroke-linejoin="round"/><path d="m26.5 33 4 4 8-8" fill="none" stroke="#2dd4bf" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function renderFooter() {
+  if ($('#site-footer')) return;
+  const footer = document.createElement('footer');
+  footer.id = 'site-footer';
+  footer.className = 'footer';
+  footer.innerHTML = `<div class="container"><span class="footer-brand">${LOGO}AWS Web Advisory</span>
+    <span>Advisories describe your stated plan, not a live scan of your AWS account. Independent student project, not affiliated with Amazon Web Services.</span></div>`;
+  document.body.append(footer);
+}
+
 async function initHeader() {
   const user = await currentUser();
   renderHeader(user);
+  renderFooter();
   return user;
 }
 

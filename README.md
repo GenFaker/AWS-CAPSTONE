@@ -1,4 +1,4 @@
-# BALLAN Advisory · AWS website planner
+# AWS Web Advisory · AWS website planner
 
 Plan a website on AWS and review its security before launch. Customers create an
 account, answer a checklist about the AWS services they plan to use, and get a
