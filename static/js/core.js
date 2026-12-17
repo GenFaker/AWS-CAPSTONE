@@ -195,11 +195,11 @@ function formDialog({ title, fields, submit = 'Save', danger = false, onSubmit }
   });
 }
 
-function confirmDialog(title, message, action = 'Delete') {
+function confirmDialog(title, message, action = 'Delete', tone = 'btn-danger') {
   return new Promise(resolve => {
     const dialog = document.createElement('dialog');
     dialog.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><p class="muted">${esc(message)}</p>
-      <div class="dialog-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-danger" value="ok">${esc(action)}</button></div></form>`;
+      <div class="dialog-actions"><button class="btn" value="cancel">Cancel</button><button class="btn ${tone}" value="ok">${esc(action)}</button></div></form>`;
     document.body.append(dialog);
     dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'ok'); dialog.remove(); });
     dialog.showModal();

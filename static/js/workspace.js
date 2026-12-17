@@ -127,11 +127,12 @@ async function renderFolders(folderId) {
   const items = state.assessments.filter(a => a.folder_id === folder.id);
   const rows = items.map(a => {
     const p = progressOf(a);
+    const finished = a.report_count > 0;
     return `<tr><td><a class="title-link" href="#/a/${esc(a.id)}">${esc(a.title)}</a></td>
       <td class="muted">${esc(scopeLabel(a.scope))}</td>
       <td><div class="mini-progress"><progress max="100" value="${p.percent}"></progress><span class="small muted">${p.answered}/${p.total}</span></div></td>
-      <td><span class="badge${a.plan_status === 'ready' ? ' badge-green' : ''}">${esc(PLAN_STATUS[a.plan_status] || a.plan_status)}</span></td>
-      <td>${a.report_count ? `<span class="badge badge-blue">${a.report_count}</span>` : '<span class="muted">None</span>'}</td>
+      <td>${finished ? '<span class="badge badge-green">Finished</span>' : `<span class="badge${a.plan_status === 'ready' ? ' badge-blue' : ''}">${esc(PLAN_STATUS[a.plan_status] || a.plan_status)}</span>`}</td>
+      <td>${finished ? '<span class="badge badge-blue">Saved</span>' : '<span class="muted">Not yet</span>'}</td>
       <td class="muted small">${esc(formatDate(a.updated_at))}</td></tr>`;
   }).join('');
   view().innerHTML = head + `<div class="workspace">
@@ -141,7 +142,7 @@ async function renderFolders(folderId) {
       <div class="card-head"><div><h2>${esc(folder.name)}</h2><p class="muted small">${items.length} assessment${items.length === 1 ? '' : 's'}</p></div>
         <div class="row wrap"><button class="btn btn-sm" id="rename-folder" type="button">Rename</button><button class="btn btn-sm btn-danger" id="delete-folder" type="button">Delete</button>
         <button class="btn btn-primary btn-sm" id="new-assessment" type="button">New assessment</button></div></div>
-      ${items.length ? `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Scope</th><th>Progress</th><th>Status</th><th>Advisories</th><th>Updated</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ${items.length ? `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Scope</th><th>Progress</th><th>Status</th><th>Advisory</th><th>Updated</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : '<div class="empty"><h3>No assessments yet</h3><p>Create one to start the checklist for a website.</p></div>'}
     </section></div>`;
   $('#new-folder').addEventListener('click', newFolder);
@@ -207,6 +208,7 @@ const reachable = index => index <= firstOpen() || (!state.steps[index].review &
 async function renderEditor(id) {
   if (!state.folders.length) await loadWorkspace();
   const assessment = await api.get(`/api/assessments/${id}`);
+  if (assessment.reports?.length) { renderFinished(assessment); return; }
   state.active = assessment;
   state.steps = buildSteps(assessment);
   state.step = firstOpen();
@@ -311,10 +313,9 @@ function renderReview() {
   const questions = scopeQuestions(assessment.scope);
   const tally = value => questions.filter(q => assessment.answers[q.id] === value).length;
   const complete = questions.every(q => assessment.answers[q.id]);
-  const reports = assessment.reports || [];
   $('#step').innerHTML = `<header class="step-head">
       <span class="eyebrow">// step ${state.steps.length} of ${state.steps.length} · final</span>
-      <h2>Review and generate</h2><p>Check your answers, add any notes, then generate the advisory. Each advisory is saved as a snapshot, so you can change answers and generate again later.</p></header>
+      <h2>Review and generate</h2><p>Check your answers and add any notes. Generating the advisory finishes this assessment: the answers lock and the advisory is saved for good. For a separate change, start a new assessment.</p></header>
     <div class="step-body">
       <div class="review-tally">${ANSWERS.map(([value, label]) => `<div><strong>${tally(value)}</strong><span>${label}</span></div>`).join('')}</div>
       <ul class="review-list">${scopeCategories(assessment.scope).map(c => {
@@ -331,8 +332,7 @@ function renderReview() {
       <span class="hint" id="generate-hint">${complete ? 'Ready to generate.' : 'Some questions are still unanswered.'}</span>
       <button class="btn btn-primary btn-lg" id="generate" type="button"${complete ? '' : ' disabled'}>Generate advisory</button>
     </footer>
-    ${reports.length ? `<div class="history-block"><h3>Saved advisories</h3><ul class="history">${reports.map((r, index) =>
-      `<li><a href="#/r/${esc(r.id)}">Advisory ${reports.length - index}</a><span class="hint">${esc(formatDate(r.created_at, true))}</span></li>`).join('')}</ul></div>` : ''}`;
+    `;
   $('#previous').addEventListener('click', () => goToStep(state.step - 1));
   $('#generate').addEventListener('click', generate);
   $('#notes').addEventListener('input', event => { assessment.notes = event.target.value; markDirty(); });
@@ -357,7 +357,45 @@ function updateProgress() {
   renderStepNav();
 }
 
+/* Finished assessment: read-only, with its advisory one click away. */
+function renderFinished(assessment) {
+  const report = assessment.reports[0];
+  const folder = state.folders.find(f => f.id === assessment.folder_id);
+  const questions = scopeQuestions(assessment.scope);
+  const label = Object.fromEntries(ANSWERS);
+  view().innerHTML = `<div class="editor-head">
+      <a href="#/f/${esc(assessment.folder_id)}">&larr; ${esc(folder?.name || 'Assessments')}</a>
+      <div class="spread"><div class="row wrap"><h1>${esc(assessment.title)}</h1><span class="badge badge-green">Finished</span></div>
+        <button class="btn btn-sm btn-danger" id="delete-assessment" type="button">Delete</button></div>
+      <p class="muted small">${esc(scopeLabel(assessment.scope))} · ${questions.length} questions · Created ${esc(formatDate(assessment.created_at))}</p>
+    </div>
+    <section class="finished card">
+      <div class="finished-mark" aria-hidden="true">&#10003;</div>
+      <div class="grow"><h2>Assessment complete</h2>
+        <p>The advisory was generated on ${esc(formatDate(report.created_at, true))}. The answers are locked so the advisory always matches them. For a separate change, start a new assessment.</p></div>
+      <div class="finished-actions"><a class="btn btn-primary btn-lg" href="#/r/${esc(report.id)}">Open advisory</a>
+        <button class="btn btn-lg" type="button" id="start-new">New assessment</button></div>
+    </section>
+    <h2 class="details-title">Your answers</h2>
+    <div class="stack">${scopeCategories(assessment.scope).map(c => {
+      const list = questions.filter(q => q.category === c.id);
+      return `<details class="card answers"><summary class="card-head"><h3>${esc(c.name)}</h3><span class="hint">${list.length} answers</span></summary>
+        <ul class="answer-list">${list.map(q => `<li><span class="grow">${esc(q.text)}</span><span class="answer answer-${esc(assessment.answers[q.id] || 'none')}">${esc(label[assessment.answers[q.id]] || 'No answer')}</span></li>`).join('')}</ul></details>`;
+    }).join('')}</div>
+    ${assessment.notes ? `<div class="card card-body finished-notes"><h3>Planning notes</h3><p>${esc(assessment.notes)}</p></div>` : ''}`;
+  $('#start-new').addEventListener('click', () => newAssessment(assessment.folder_id));
+  $('#delete-assessment').addEventListener('click', async () => {
+    if (!await confirmDialog('Delete assessment?', `This permanently deletes "${assessment.title}" and its advisory.`)) return;
+    try {
+      await api.del(`/api/assessments/${assessment.id}?revision=${assessment.revision}`);
+      toast('Assessment deleted.');
+      location.hash = `#/f/${assessment.folder_id}`;
+    } catch (error) { toast(error.message, true); }
+  });
+}
+
 async function generate() {
+  if (!await confirmDialog('Generate and finish?', 'This saves the advisory and locks the assessment. You will not be able to change the answers or generate it again. For a separate change, start a new assessment.', 'Generate advisory', 'btn-primary')) return;
   const button = $('#generate');
   button.disabled = true;
   button.textContent = 'Generating…';
@@ -374,44 +412,180 @@ async function generate() {
   }
 }
 
-/* Action plan: the advisory as a numbered tree of what to do, phase by phase. */
+/* Action plan: an input → process → output graph.
+   The top row is the pipeline (your answers → three stages of work → launch). Selecting a
+   stage draws its graph below: the stage, the AWS services involved, and each task, joined
+   by lines. Tasks link down to the full explanation in the details. */
 const riskAnchor = (service, risk) => `risk-${service.service_id}-${service.risks.indexOf(risk)}`;
-function actionPlan(report) {
-  const rank = { high: 0, medium: 1, low: 2 };
+const SEVERITY_RANK = { high: 0, medium: 1, low: 2 };
+
+function planModel(report) {
   const branches = status => report.recommendations
-    .map(service => ({ service, risks: service.risks.filter(r => r.status === status).sort((a, b) => rank[a.severity] - rank[b.severity]) }))
+    .map(service => ({ service, risks: service.risks.filter(r => r.status === status).sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]) }))
     .filter(branch => branch.risks.length);
-  const phases = [
-    { tone: 'red', title: 'Close the control gaps', lead: 'These protections are missing from your plan. Fix them before launch, highest priority first.', open: true, branches: branches('gap') },
-    { tone: 'amber', title: 'Settle the open questions', lead: 'You answered "Not sure" here. Decide each one, then update your answers.', open: true, branches: branches('unresolved') },
-    { tone: 'teal', title: 'Build and verify planned controls', lead: 'You said you will do these. Check each one is really switched on in AWS.', open: false, branches: branches('planned') },
+  const stages = [
+    { id: 'gap', tone: 'red', step: 'Step 1', title: 'Close the gaps', lead: 'These protections are missing from your plan. Fix them before launch, highest priority first.', branches: branches('gap') },
+    { id: 'unresolved', tone: 'amber', step: 'Step 2', title: 'Settle open questions', lead: 'You answered "Not sure" here. Decide each one and note what you chose.', branches: branches('unresolved') },
+    { id: 'planned', tone: 'teal', step: 'Step 3', title: 'Verify planned controls', lead: 'You said you will do these. Check each one is really switched on in AWS.', branches: branches('planned') },
   ];
-  let number = 0;
-  const phaseHtml = phase => {
-    const total = phase.branches.reduce((sum, b) => sum + b.risks.length, 0);
-    if (!total) return '';
-    number++;
-    return `<li class="phase tone-${phase.tone}">
-      <div class="phase-node"><span class="phase-num">${number}</span><div class="grow"><h3>${esc(phase.title)}</h3><p>${esc(phase.lead)}</p></div>
-        <span class="phase-count">${total} ${total === 1 ? 'task' : 'tasks'}</span></div>
-      <ul class="branches">${phase.branches.map(({ service, risks }) => `<li><details class="branch"${phase.open ? ' open' : ''}>
-        <summary><span class="svc">${esc(service.name)}</span><span class="n">${risks.length}</span></summary>
-        <ul class="leaves">${risks.map(risk => `<li><button type="button" class="leaf" data-risk="${riskAnchor(service, risk)}">
-          <span class="sev sev-${esc(risk.severity)}" title="${esc(risk.severity)} priority"></span>
-          <span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small></span><span class="go" aria-hidden="true">&rarr;</span></button></li>`).join('')}</ul>
-      </details></li>`).join('')}</ul></li>`;
-  };
-  const body = phases.map(phaseHtml).join('');
-  const clean = !report.recommendations.some(s => s.risks.some(r => r.status === 'gap' || r.status === 'unresolved'));
-  return `<section class="card plan">
-    <div class="plan-head"><span class="eyebrow">// your action plan</span><h2>What to do next</h2>
-      <p>Work down the tree from step 1. Click any task to see the full explanation and the AWS guide.</p>
+  stages.forEach(stage => { stage.tasks = stage.branches.flatMap(b => b.risks); });
+  const answers = Object.values(report.answers || {});
+  return { report, stages, answers };
+}
+
+function severityBar(tasks) {
+  if (!tasks.length) return '<span class="sevbar sevbar-none"></span>';
+  return `<span class="sevbar">${tasks.map(t => `<i class="sev-${esc(t.severity)}"></i>`).join('')}</span>`;
+}
+
+function actionPlan(report) {
+  const model = planModel(report);
+  const open = model.stages.filter(s => s.tasks.length).length;
+  const node = (id, tone, kicker, title, meta, bar, done = false) => `<button type="button" class="pnode tone-${tone}${done ? ' is-done' : ''}" data-stage="${id}" aria-pressed="false">
+      <span class="pnode-kicker">${kicker}</span><strong>${title}</strong><span class="pnode-meta">${meta}</span>${bar}</button>`;
+  const link = '<span class="plink" aria-hidden="true"><i></i></span>';
+  const stageNodes = model.stages.map(s => node(s.id, s.tone, s.step, esc(s.title),
+    s.tasks.length ? `${s.tasks.length} ${s.tasks.length === 1 ? 'task' : 'tasks'}` : 'Nothing to do &#10003;', severityBar(s.tasks), !s.tasks.length));
+  const gaps = model.stages[0].tasks.length + model.stages[1].tasks.length;
+  return `<section class="card plan" id="plan">
+    <div class="plan-head"><span class="eyebrow">// your action plan</span><h2>From plan to launch</h2>
+      <p>Your answers go in, three stages of work happen, and a launch-ready site comes out. Click a stage to see its graph of services and tasks.</p>
       <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div></div>
-    <ol class="plan-tree">${body}
-      <li class="phase tone-launch"><div class="phase-node"><span class="phase-num">${number + 1}</span><div class="grow"><h3>${clean ? 'Launch' : 'Re-check, then launch'}</h3>
-        <p>${clean ? 'No gaps or open questions remain in your stated plan. Confirm the planned controls in AWS, then go live.' : 'Update your answers as you finish each task, generate a new advisory, and launch once it shows no gaps or open questions.'}</p></div>
-        <span class="phase-flag" aria-hidden="true">&#9873;</span></div></li>
-    </ol></section>`;
+    <div class="pipeline">
+      <span class="band band-input">Input</span><span class="band band-process">Process</span><span class="band band-output">Output</span>
+      ${node('input', 'ink', 'Your plan', 'Answers', `${model.answers.length} answered · ${report.recommendations.length} services`, '<span class="sevbar sevbar-none"></span>')}
+      ${link}${stageNodes.join(link)}${link}
+      ${node('output', 'launch', 'Result', gaps ? 'Launch when clear' : 'Ready to launch', gaps ? `${gaps} ${gaps === 1 ? 'item' : 'items'} to clear` : 'No gaps or open questions', '<span class="sevbar sevbar-none"></span>', !gaps)}
+    </div>
+    <div class="stage" id="stage" aria-live="polite"></div>
+    <p class="plan-foot">${open ? 'Work through the stages left to right.' : 'Every stage is clear.'} This advisory is final. For a separate change, start a new assessment.</p>
+  </section>`;
+}
+
+function stageGraph(model, id) {
+  const { report, stages } = model;
+  const taskNode = (service, risk) => `<button type="button" class="gnode gtask" data-from="svc-${esc(service.service_id)}" data-risk="${riskAnchor(service, risk)}">
+      <span class="sev sev-${esc(risk.severity)}"></span><span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small></span><span class="go" aria-hidden="true">&rarr;</span></button>`;
+  if (id === 'input') {
+    const label = Object.fromEntries(ANSWERS);
+    const tally = ANSWERS.map(([value]) => [value, model.answers.filter(a => a === value).length]).filter(([, n]) => n);
+    return `<div class="graph tone-ink">
+      <div class="g-root"><div class="gnode groot" id="g-root"><span class="pnode-kicker">Input</span><strong>Your answers</strong>
+        <ul class="root-tally">${tally.map(([value, n]) => `<li><span>${esc(label[value])}</span><b>${n}</b></li>`).join('')}</ul></div></div>
+      <div class="g-rows">${report.recommendations.map(s => `<div class="g-row"><div class="gnode gsvc" id="svc-${esc(s.service_id)}" data-from="g-root"><strong>${esc(s.name)}</strong>${s.conditional ? '<span class="n">conditional</span>' : ''}</div>
+        <div class="g-tasks"><div class="gnode gnote" data-from="svc-${esc(s.service_id)}">${esc(s.reason)}</div></div></div>`).join('')
+        || '<div class="gnode gnote">Your answers did not call for any of the covered services.</div>'}</div></div>`;
+  }
+  if (id === 'output') {
+    const gates = [
+      ['Control gaps closed', stages[0].tasks.length, 'gap'],
+      ['Open questions settled', stages[1].tasks.length, 'unresolved'],
+      ['Planned controls verified in AWS', stages[2].tasks.length, 'planned'],
+    ];
+    return `<div class="graph converge tone-launch">
+      <div class="g-rows">${gates.map(([title, n, stage], i) => `<div class="g-row"><button type="button" class="gnode gate ${!n ? 'is-clear' : i < 2 ? 'is-open' : 'is-verify'}" id="gate-${i}" data-goto="${stage}">
+        <span class="gate-mark" aria-hidden="true">${!n ? '&#10003;' : i < 2 ? '!' : '&#8635;'}</span><span class="grow"><strong>${title}</strong>
+        <small>${i === 2 ? `${n} to check before going live` : n ? `${n} left · open step ${i + 1}` : 'Done'}</small></span></button></div>`).join('')}</div>
+      <div class="g-root"><div class="gnode groot" id="g-root" data-from="gate-0 gate-1 gate-2"><span class="pnode-kicker">Output</span><strong>Launch</strong>
+        <small>Go live once the first two are done and every planned control is on.</small></div></div></div>`;
+  }
+  const stage = stages.find(s => s.id === id);
+  if (!stage.tasks.length) {
+    return `<div class="graph tone-${stage.tone}"><div class="g-root"><div class="gnode groot is-done"><span class="pnode-kicker">${stage.step}</span><strong>${esc(stage.title)}</strong><small>Nothing to do here.</small></div></div></div>`;
+  }
+  return `<div class="graph tone-${stage.tone}">
+    <div class="g-root"><div class="gnode groot" id="g-root"><span class="pnode-kicker">${stage.step}</span><strong>${esc(stage.title)}</strong><small>${esc(stage.lead)}</small>${severityBar(stage.tasks)}</div></div>
+    <div class="g-rows">${stage.branches.map(({ service, risks }) => `<div class="g-row">
+      <div class="gnode gsvc" id="svc-${esc(service.service_id)}" data-from="g-root"><strong>${esc(service.name)}</strong><span class="n">${risks.length}</span></div>
+      <div class="g-tasks">${risks.map(risk => taskNode(service, risk)).join('')}</div></div>`).join('')}</div></div>`;
+}
+
+/* Lines between graph nodes: every [data-from] node gets a curve from each source. */
+function drawEdges(graph) {
+  graph.querySelector('svg.edges')?.remove();
+  const box = graph.getBoundingClientRect();
+  if (box.width < 720) return;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'edges');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('width', box.width);
+  svg.setAttribute('height', box.height);
+  svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+  graph.querySelectorAll('[data-from]').forEach(target => {
+    target.dataset.from.split(' ').forEach(sourceId => {
+      const source = graph.querySelector(`#${CSS.escape(sourceId)}`);
+      if (!source) return;
+      const a = source.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
+      const x2 = b.left - box.left, y2 = b.top + b.height / 2 - box.top;
+      const bend = Math.max(24, (x2 - x1) / 2);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
+      path.setAttribute('pathLength', '1');
+      path.setAttribute('class', 'edge');
+      path.dataset.a = sourceId;
+      path.dataset.b = target.id || target.dataset.risk || '';
+      svg.append(path);
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', x2); dot.setAttribute('cy', y2); dot.setAttribute('r', '3.5');
+      dot.setAttribute('class', 'edge-dot');
+      svg.append(dot);
+    });
+  });
+  graph.prepend(svg);
+}
+
+/* Hovering a service lights up its lines and tasks and dims the rest. */
+function highlight(graph, node) {
+  graph.classList.toggle('focusing', Boolean(node));
+  graph.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
+  if (!node) return;
+  const id = node.id || node.dataset.from;
+  const svc = node.classList.contains('gsvc') ? node.id : node.dataset.from;
+  node.classList.add('hl');
+  graph.querySelectorAll(`#${CSS.escape(svc)}, [data-from="${svc}"]`).forEach(el => el.classList.add('hl'));
+  graph.querySelectorAll('path.edge').forEach(path => {
+    if (path.dataset.a === svc || path.dataset.b === svc || path.dataset.a === id) path.classList.add('hl');
+  });
+}
+
+function initPlan(report) {
+  const plan = $('#plan');
+  if (!plan) return;
+  const model = planModel(report);
+  const stage = $('#stage');
+  let observer;
+  const select = id => {
+    $$('.pnode', plan).forEach(n => n.setAttribute('aria-pressed', String(n.dataset.stage === id)));
+    stage.innerHTML = stageGraph(model, id);
+    const graph = $('.graph', stage);
+    requestAnimationFrame(() => drawEdges(graph));
+    observer?.disconnect();
+    observer = new ResizeObserver(() => drawEdges(graph));
+    observer.observe(graph);
+  };
+  plan.addEventListener('click', event => {
+    const pnode = event.target.closest('.pnode');
+    if (pnode) { select(pnode.dataset.stage); return; }
+    const gate = event.target.closest('[data-goto]');
+    if (gate) { select(gate.dataset.goto); return; }
+    const task = event.target.closest('[data-risk]');
+    if (!task) return;
+    const target = document.getElementById(task.dataset.risk);
+    if (!target) return;
+    target.open = true;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('flash');
+    void target.offsetWidth;
+    target.classList.add('flash');
+  });
+  stage.addEventListener('mouseover', event => {
+    const node = event.target.closest('.gsvc, .gtask');
+    highlight($('.graph', stage), node);
+  });
+  stage.addEventListener('mouseleave', () => highlight($('.graph', stage), null));
+  select(model.stages.find(s => s.tasks.length)?.id || 'output');
 }
 
 /* Advisory report --------------------------------------------------------------- */async function renderReport(id) {
@@ -457,15 +631,8 @@ function actionPlan(report) {
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
-  $$('.leaf').forEach(leaf => leaf.addEventListener('click', () => {
-    const target = document.getElementById(leaf.dataset.risk);
-    if (!target) return;
-    target.open = true;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.classList.remove('flash');
-    void target.offsetWidth;
-    target.classList.add('flash');
-  }));
+  initPlan(report);
+
 }
 
 async function exportReport(id, format) {

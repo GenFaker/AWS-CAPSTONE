@@ -37,6 +37,7 @@ from services.storage import PersistentWorkspace, StorageConflict, StorageError,
 
 ROOT = Path(__file__).resolve().parent
 PAGES = ROOT / "static" / "pages"
+FINISHED = "This assessment is finished and its advisory is saved. Start a new assessment for a separate change."
 MAX_BODY_BYTES = 256 * 1024  # Fits 20,000-character notes, including escaped Unicode.
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -305,6 +306,11 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         own_folder(user, folder_id)
         return workspace.delete_folder(folder_id, payload.revision)
 
+    def ensure_open(assessment: dict) -> None:
+        """An assessment is finished once its advisory exists: no more edits or advisories."""
+        if assessment.get("reports"):
+            raise HTTPException(status_code=409, detail=FINISHED)
+
     @api.post("/assessments", status_code=201)
     async def create_assessment(payload: AssessmentCreate, user: dict = Depends(require_user)) -> dict:
         own_folder(user, payload.folder_id)
@@ -326,6 +332,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     async def save_assessment(assessment_id: str, payload: AssessmentUpdate, user: dict = Depends(require_user)) -> dict:
         own_assessment(user, assessment_id)
         assessment = workspace.get_assessment(assessment_id)
+        ensure_open(assessment)
         scope = AssessmentScope.model_validate(assessment["scope"])
         if set(payload.answers) - {q.id for q in kb.scope_questions(scope)}:
             raise HTTPException(status_code=422, detail="Draft contains answers outside its assessment scope.")
@@ -359,6 +366,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
         assessment = workspace.get_assessment(payload.assessment_id)
+        ensure_open(assessment)
         answers = {key: str(value.value) for key, value in payload.answers.items()}
         if (payload.revision != assessment["revision"] or scope.model_dump(mode="json") != assessment["scope"]
                 or answers != assessment["answers"] or payload.title.strip() != assessment["title"]):
@@ -369,6 +377,8 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail=str(error)) from None
         async with generation_lock:
             result = await enrich_report(result, ai)
+        # No await between this check and the save, so two requests cannot both finish it.
+        ensure_open(workspace.get_assessment(payload.assessment_id))
         snapshot = workspace.save_report(payload.assessment_id, result, payload.revision)
         return {"report": result.model_dump(mode="json"), "handle": snapshot["id"],
                 "assessment": workspace.get_assessment(payload.assessment_id)}

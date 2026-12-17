@@ -60,7 +60,7 @@ def test_folder_and_multiple_drafts_survive_new_application(api,tmp_path):
         assert restored['plan_status']=='in_progress'
         assert reopened.get('/api/assessments/'+two['id']).json()['scope']['mode']=='single'
 
-def test_scoped_saved_report_history_and_exports_are_durable(api,tmp_path):
+def test_scoped_report_is_durable_and_locks_its_assessment(api,tmp_path):
     client,app=api
     item=create(client,{'mode':'single','service_id':'s3'})
     questions=app.state.knowledge_base.scope_questions(__import__('models.domain',fromlist=['AssessmentScope']).AssessmentScope.model_validate(item['scope']))
@@ -72,16 +72,19 @@ def test_scoped_saved_report_history_and_exports_are_durable(api,tmp_path):
     assert len(result['report']['recommendations'])==1
     assert result['report']['recommendations'][0]['service_id']=='s3'
     assert set(result['report']['answers'])==set(answers)
+    assert len(item['reports'])==1
+    # A finished assessment is locked: no further edits and no second advisory.
     answers['storage_iam']='no'
-    item=client.put('/api/assessments/'+item['id'],json=draft(item,answers)).json()
-    second=generate(client,item).json()
-    assert len(second['assessment']['reports'])==2
-    assert first.json()['handle']!=second['handle']
+    edit=client.put('/api/assessments/'+item['id'],json=draft(item,answers))
+    assert edit.status_code==409
+    assert 'finished' in edit.json()['detail']
+    again=generate(client,item)
+    assert again.status_code==409
+    assert len(client.get('/api/assessments/'+item['id']).json()['reports'])==1
     with reopen(tmp_path) as reopened:
         original=reopened.get('/api/reports/'+result['handle']).json()['report']
         assert original['answers']['storage_iam']=='yes'
-        current=reopened.get('/api/reports/'+second['handle']).json()['report']
-        assert current['answers']['storage_iam']=='no'
+        assert reopened.put('/api/assessments/'+item['id'],json=draft(item,answers)).status_code==409
         export=reopened.get('/api/reports/'+result['handle']+'/export')
         assert export.status_code==200
         assert 'Amazon S3' in export.text
