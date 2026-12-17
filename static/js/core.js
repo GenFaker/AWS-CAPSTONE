@@ -1,0 +1,174 @@
+/* Shared helpers: API calls, escaping, header navigation, toasts, and form dialogs. */
+'use strict';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function formatDate(value, withTime = false) {
+  const date = new Date(value);
+  if (Number.isNaN(date.valueOf())) return '';
+  return date.toLocaleString(undefined, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
+}
+
+class ApiError extends Error {
+  constructor(message, status) { super(message); this.status = status; }
+}
+
+async function request(path, { method = 'GET', body, raw = false } = {}) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'fetch', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError('Could not reach the server. Check your connection and try again.', 0);
+  }
+  if (response.status === 401 && !path.startsWith('/api/auth/') && !path.startsWith('/api/me/password')) {
+    location.href = '/login?next=' + encodeURIComponent(location.pathname + location.hash);
+    throw new ApiError('Sign in to continue.', 401);
+  }
+  if (!response.ok) {
+    let message = 'Something went wrong. Please try again.';
+    try { const data = await response.json(); if (typeof data.detail === 'string') message = data.detail; } catch {}
+    throw new ApiError(message, response.status);
+  }
+  return raw ? response : response.json();
+}
+
+const api = {
+  get: path => request(path),
+  post: (path, body = {}) => request(path, { method: 'POST', body }),
+  put: (path, body) => request(path, { method: 'PUT', body }),
+  patch: (path, body) => request(path, { method: 'PATCH', body }),
+  del: (path, body) => request(path, { method: 'DELETE', body }),
+  raw: path => request(path, { raw: true }),
+};
+
+let toastTimer;
+function toast(message, isError = false) {
+  let el = $('#toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.className = 'toast';
+    el.setAttribute('role', 'status');
+    document.body.append(el);
+  }
+  el.textContent = message;
+  el.classList.toggle('error', isError);
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 4000);
+}
+
+async function currentUser() {
+  try {
+    const response = await fetch('/api/session', { credentials: 'same-origin' });
+    return response.ok ? (await response.json()).user : null;
+  } catch { return null; }
+}
+
+/* Header: brand on the left, links for the visitor's role on the right. */
+function renderHeader(user) {
+  const header = $('#site-header');
+  if (!header) return;
+  const here = location.pathname;
+  const link = (href, label) => `<a href="${href}"${here === href ? ' aria-current="page"' : ''}>${label}</a>`;
+  const links = user
+    ? link('/app', 'Assessments') + (user.role === 'admin' ? link('/admin', 'Admin') : '') + link('/account', 'Account')
+      + '<button type="button" class="link" id="logout">Log out</button>'
+    : link('/login', 'Log in') + '<a class="btn btn-primary btn-sm" href="/signup">Sign up</a>';
+  header.innerHTML = `<div class="container">
+    <a class="brand" href="/"><span class="brand-mark">B</span><span>BALLAN Advisory<small>AWS WEBSITE PLANNER</small></span></a>
+    <nav class="nav" aria-label="Main">${links}</nav></div>`;
+  $('#logout')?.addEventListener('click', async () => {
+    try { await api.post('/api/auth/logout'); } finally { location.href = '/'; }
+  });
+}
+
+async function initHeader() {
+  const user = await currentUser();
+  renderHeader(user);
+  return user;
+}
+
+/* A modal form built from field definitions. Resolves with the values, or null if cancelled.
+   Field: { name, label, type: text|email|password|select|textarea|checks, value, options, required, hint, show(values) } */
+function formDialog({ title, fields, submit = 'Save', danger = false, onSubmit }) {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    const control = field => {
+      const id = 'f-' + field.name;
+      const required = field.required ? ' required' : '';
+      if (field.type === 'select') {
+        return `<select id="${id}" name="${field.name}"${required}>${field.options.map(([value, label]) =>
+          `<option value="${esc(value)}"${String(field.value ?? '') === String(value) ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
+      }
+      if (field.type === 'textarea') return `<textarea id="${id}" name="${field.name}" maxlength="${field.max || 20000}">${esc(field.value)}</textarea>`;
+      if (field.type === 'checks') {
+        const chosen = new Set(field.value || []);
+        return `<div class="checks">${field.options.map(([value, label]) =>
+          `<label><input type="checkbox" name="${field.name}" value="${esc(value)}"${chosen.has(value) ? ' checked' : ''}>${esc(label)}</label>`).join('')}</div>`;
+      }
+      const type = field.type || 'text';
+      const auto = type === 'password' ? 'new-password' : 'off';
+      return `<input id="${id}" name="${field.name}" type="${type}" value="${esc(field.value)}" maxlength="${field.max || 200}" autocomplete="${auto}"${required}>`;
+    };
+    dialog.innerHTML = `<form novalidate><h2>${esc(title)}</h2>
+      <div class="alert alert-error" data-error hidden></div>
+      ${fields.map(field => `<div class="field" data-field="${field.name}">
+        ${field.type === 'checks' ? `<span class="label">${esc(field.label)}</span>` : `<label for="f-${field.name}">${esc(field.label)}</label>`}
+        ${control(field)}${field.hint ? `<span class="hint">${esc(field.hint)}</span>` : ''}</div>`).join('')}
+      <div class="dialog-actions"><button type="button" class="btn" data-cancel>Cancel</button>
+      <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}">${esc(submit)}</button></div></form>`;
+    document.body.append(dialog);
+    const form = $('form', dialog);
+    const values = () => Object.fromEntries(fields.map(field => [field.name, field.type === 'checks'
+      ? $$(`input[name="${field.name}"]:checked`, form).map(input => input.value)
+      : form.elements[field.name].value]));
+    const refresh = () => { const current = values(); fields.forEach(field => { if (field.show) $(`[data-field="${field.name}"]`, form).hidden = !field.show(current); }); };
+    const close = result => { dialog.close(); dialog.remove(); resolve(result); };
+    form.addEventListener('change', refresh);
+    $('[data-cancel]', form).addEventListener('click', () => close(null));
+    dialog.addEventListener('cancel', event => { event.preventDefault(); close(null); });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const current = values();
+      const missing = fields.find(field => field.required && !(field.show && !field.show(current)) && !String(current[field.name]).trim());
+      const error = $('[data-error]', form);
+      if (missing) { error.textContent = `${missing.label} is required.`; error.hidden = false; return; }
+      if (!onSubmit) { close(current); return; }
+      const button = $('button[type=submit]', form);
+      button.disabled = true;
+      try { close(await onSubmit(current)); }
+      catch (err) { error.textContent = err.message; error.hidden = false; button.disabled = false; }
+    });
+    refresh();
+    dialog.showModal();
+    form.querySelector('input:not([type=checkbox]), select, textarea')?.focus();
+  });
+}
+
+function confirmDialog(title, message, action = 'Delete') {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><p class="muted">${esc(message)}</p>
+      <div class="dialog-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-danger" value="ok">${esc(action)}</button></div></form>`;
+    document.body.append(dialog);
+    dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'ok'); dialog.remove(); });
+    dialog.showModal();
+  });
+}
+
+function safeNext(value) {
+  return value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/app';
+}
+
+if (document.body.hasAttribute('data-auto-header')) initHeader();

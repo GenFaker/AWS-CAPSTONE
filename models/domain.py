@@ -80,9 +80,9 @@ class ProviderSettings(DomainModel):
     model: str = Field(default="", max_length=120, pattern=r"^[a-zA-Z0-9_.:/-]*$")
 
 class AssessmentRequest(DomainModel):
-    title: str = Field(default="Untitled website", min_length=1, max_length=100)
+    """Generate an advisory for a saved assessment. AI settings come from the server."""
+    title: str = Field(min_length=1, max_length=100)
     answers: dict[str, Answer] = Field(max_length=100)
-    settings: ProviderSettings = Field(default_factory=ProviderSettings)
     scope: AssessmentScope = Field(default_factory=AssessmentScope)
-    assessment_id: str | None = Field(default=None, max_length=64)
-    revision: int | None = Field(default=None, ge=1)
+    assessment_id: str = Field(min_length=1, max_length=64)
+    revision: int = Field(ge=1)

@@ -1,2 +1,0 @@
-/* Build with npm run build:css. Deliberately omit reset to preserve desktop styling. */
-@tailwind utilities;

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · BALLAN Advisory</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/site.css">
+  <script src="/static/js/core.js" defer></script>
+  <script src="/static/js/auth.js" defer></script>
+</head>
+<body data-auto-header>
+  <header class="topbar" id="site-header"></header>
+  <main class="auth">
+    <div class="narrow">
+      <h1>Log in</h1>
+      <p class="lead">Welcome back. Log in to see your assessments.</p>
+      <form id="login-form" class="card card-body" novalidate>
+        <div class="alert alert-error" id="form-error" role="alert" hidden></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
+        <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required></div>
+        <div class="field"><button class="btn btn-primary btn-block" type="submit">Log in</button></div>
+      </form>
+      <p class="switch">New here? <a href="/signup">Create an account</a></p>
+    </div>
+  </main>
+</body>
+</html>

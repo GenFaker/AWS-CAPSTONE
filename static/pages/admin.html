@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · BALLAN Advisory</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/site.css">
+  <script src="/static/js/core.js" defer></script>
+  <script src="/static/js/admin.js" defer></script>
+</head>
+<body>
+  <header class="topbar" id="site-header"></header>
+  <main>
+    <div class="container">
+      <div class="page-head"><div><h1>Admin dashboard</h1><p>Manage every account and record in the database.</p></div></div>
+      <div class="tabs" role="tablist" id="admin-tabs">
+        <button type="button" role="tab" data-tab="overview">Overview</button>
+        <button type="button" role="tab" data-tab="users">Users<span class="count" data-count="users"></span></button>
+        <button type="button" role="tab" data-tab="folders">Folders<span class="count" data-count="folders"></span></button>
+        <button type="button" role="tab" data-tab="assessments">Assessments<span class="count" data-count="assessments"></span></button>
+        <button type="button" role="tab" data-tab="reports">Advisories<span class="count" data-count="reports"></span></button>
+      </div>
+      <div id="panel" role="tabpanel"><p class="muted">Loading…</p></div>
+    </div>
+  </main>
+</body>
+</html>

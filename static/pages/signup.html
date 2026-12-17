@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign up · BALLAN Advisory</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/css/site.css">
+  <script src="/static/js/core.js" defer></script>
+  <script src="/static/js/auth.js" defer></script>
+</head>
+<body data-auto-header>
+  <header class="topbar" id="site-header"></header>
+  <main class="auth">
+    <div class="narrow">
+      <h1>Create your account</h1>
+      <p class="lead">Save your website assessments and advisories in one place.</p>
+      <form id="signup-form" class="card card-body" novalidate>
+        <div class="alert alert-error" id="form-error" role="alert" hidden></div>
+        <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" autocomplete="name" maxlength="80" required></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
+        <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required><span class="hint">At least 8 characters.</span></div>
+        <div class="field"><button class="btn btn-primary btn-block" type="submit">Create account</button></div>
+      </form>
+      <p class="switch">Already have an account? <a href="/login">Log in</a></p>
+    </div>
+  </main>
+</body>
+</html>

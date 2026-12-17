@@ -2,11 +2,13 @@
 import pytest
 from fastapi.testclient import TestClient
 from app import create_app
+from conftest import make_client, sign_up
 
 @pytest.fixture()
 def client(tmp_path):
     app = create_app(tmp_path / 'web')
-    with TestClient(app, base_url='http://127.0.0.1', headers={'X-Advisory-Token':app.state.api_token}) as client:
+    with make_client(app) as client:
+        sign_up(client)
         yield client
 
 def folder(client, name):
@@ -76,7 +78,7 @@ def test_move_rejects_stale_revision_and_missing_destination(client):
 
 def test_web_data_is_isolated_from_desktop(monkeypatch, tmp_path):
     monkeypatch.setenv('AEGIS_DATA_DIR',str(tmp_path/'desktop'))
-    monkeypatch.setenv('AEGIS_WEB_DATA_DIR',str(tmp_path/'web'))
+    monkeypatch.setenv('DATA_DIR',str(tmp_path/'web'))
     app = create_app()
     assert app.state.workspace.directory == (tmp_path/'web').resolve()
     assert not (tmp_path/'desktop').exists()

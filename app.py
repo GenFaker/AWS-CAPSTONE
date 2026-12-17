@@ -1,123 +1,122 @@
-"""Independent browser-based AWS security workspace with an isolated data store.
+"""BALLAN Advisory: plan an AWS website and review its security before launch.
 
-Run ``python app.py`` and open the printed URL in any modern browser.
+Accounts have a role of "customer" or "admin". Customers manage their own
+folders, assessments, and advisories. Admins also get /admin, a dashboard for
+every record in the database. Every guard is enforced on the server.
+
+Run ``python app.py`` and open the printed URL.
 """
 from __future__ import annotations
 
-import os
 import argparse
 import asyncio
-from collections import OrderedDict
-from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from collections import defaultdict, deque
 from pathlib import Path
-import secrets
 import socket
-import sys
+import time
+from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
-from models.domain import AssessmentRequest, AssessmentResult, AssessmentScope, ProviderSettings, ServiceRecommendation
-from models.workspace import AssessmentCreate, AssessmentUpdate, FolderCreate, FolderRename, FolderRemoval, AssessmentMove
-from services.deployment import DeploymentSettings
-from services.evaluator import KnowledgeBase, RuleEvaluator
-from services.llm_client import enrich_report, DEFAULT_MODELS
-from services.report import AdvisoryReport
-from services.storage import (
-    PersistentWorkspace, StorageConflict, StorageError, StorageNotFound,
-    default_data_directory,
+from models.accounts import (
+    AdminAssessmentCreate, AdminAssessmentUpdate, AdminFolderCreate, AdminFolderUpdate,
+    AdminUserCreate, AdminUserUpdate, LoginIn, PasswordIn, ProfileIn, SignupIn,
 )
+from models.domain import AssessmentRequest, AssessmentResult, AssessmentScope, ProviderSettings, ServiceRecommendation
+from models.workspace import AssessmentCreate, AssessmentMove, AssessmentUpdate, FolderCreate, FolderRemoval, FolderRename
+from services.accounts import SESSION_DAYS, Accounts
+from services.config import Settings, load_dotenv
+from services.evaluator import KnowledgeBase, RuleEvaluator
+from services.llm_client import DEFAULT_MODELS, enrich_report
+from services.report import AdvisoryReport
+from services.storage import PersistentWorkspace, StorageConflict, StorageError, StorageNotFound, _identifier
 
-RESOURCE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-# Accommodate 20,000-character planning notes, including escaped Unicode JSON.
-MAX_BODY_BYTES = 256 * 1024
+ROOT = Path(__file__).resolve().parent
+PAGES = ROOT / "static" / "pages"
+MAX_BODY_BYTES = 256 * 1024  # Fits 20,000-character notes, including escaped Unicode.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
 def harden(response: Response) -> Response:
-    """Apply privacy and browser defenses to successes and rejected requests alike."""
     response.headers.update({
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer",
         "Cache-Control": "no-store",
-        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "Content-Security-Policy": CSP,
     })
     return response
 
 
 def reject(detail: str, status_code: int) -> Response:
-    """Return a sanitized, hardened local API rejection."""
     return harden(JSONResponse({"detail": detail}, status_code=status_code))
 
 
-class ReportRepository:
-    """Bounded in-memory report storage; expires data after two hours or process exit."""
+class LoginLimiter:
+    """Slow down password guessing: at most `limit` failures per key per window."""
 
-    def __init__(self, capacity: int = 32) -> None:
-        self.capacity = capacity
-        self._reports: OrderedDict[str, tuple[datetime, AssessmentResult]] = OrderedDict()
+    def __init__(self, limit: int = 8, window: float = 900) -> None:
+        self.limit, self.window = limit, window
+        self._failures: dict[str, deque[float]] = defaultdict(deque)
 
-    def put(self, result: AssessmentResult) -> str:
-        """Store a snapshot with a random handle distinct from its deterministic input ID."""
-        handle = secrets.token_urlsafe(18)
-        self._reports[handle] = (datetime.now(timezone.utc), result.model_copy(deep=True))
-        self._expire()
-        while len(self._reports) > self.capacity:
-            self._reports.popitem(last=False)
-        return handle
+    def _recent(self, key: str) -> deque[float]:
+        entries = self._failures[key]
+        while entries and entries[0] < time.monotonic() - self.window:
+            entries.popleft()
+        return entries
 
-    def get(self, handle: str) -> AssessmentResult | None:
-        """Read a live report, or return None after expiration."""
-        self._expire()
-        entry = self._reports.get(handle)
-        return entry[1] if entry else None
+    def blocked(self, key: str) -> bool:
+        return len(self._recent(key)) >= self.limit
 
-    def _expire(self) -> None:
-        cutoff = datetime.now(timezone.utc) - timedelta(hours=2)
-        for handle in list(self._reports):
-            if self._reports[handle][0] < cutoff:
-                del self._reports[handle]
+    def fail(self, key: str) -> None:
+        self._recent(key).append(time.monotonic())
+
+    def reset(self, key: str) -> None:
+        self._failures.pop(key, None)
 
 
 def create_app(data_directory: Path | None = None) -> FastAPI:
-    """Construct isolated application state for native use, browser use, and testing."""
-    kb = KnowledgeBase(RESOURCE_ROOT / "data" / "knowledge_base.json")
-    repository = ReportRepository()
-    deployment = DeploymentSettings.from_environment()
-    if deployment:
+    settings = Settings.from_environment(data_directory)
+    kb = KnowledgeBase(ROOT / "data" / "knowledge_base.json")
+    if settings.database_url:
         from services.postgres_storage import PostgresWorkspace
-        workspace = PostgresWorkspace(deployment.database_url)
+        workspace: PersistentWorkspace = PostgresWorkspace(settings.database_url)
     else:
-        workspace = PersistentWorkspace(data_directory or Path(os.environ.get("AEGIS_WEB_DATA_DIR", RESOURCE_ROOT / ".runtime")))
+        workspace = PersistentWorkspace(settings.data_dir)
+    accounts = Accounts(workspace)
+    if settings.admin_email and settings.admin_password:
+        if accounts.ensure_admin(settings.admin_email, settings.admin_password) is None:
+            print(f"ADMIN_EMAIL {settings.admin_email} belongs to a customer account and ADMIN_PASSWORD "
+                  "does not match it, so it was not promoted. Use: python manage.py set-role", flush=True)
+    try:
+        ai = ProviderSettings(provider=settings.ai_provider if settings.ai_api_key else "mock",
+                              api_key=settings.ai_api_key, model=settings.ai_model)
+    except ValueError as error:
+        raise RuntimeError("AI_MODEL contains unsupported characters.") from error
     generation_lock = asyncio.Semaphore(2)
+    limiter = LoginLimiter()
+    cookie_name = "__Host-session" if settings.cookie_secure else "session"
 
-    @asynccontextmanager
-    async def lifespan(_: FastAPI):
-        yield
-        repository._reports.clear()
-
-    app = FastAPI(title="AWS BALLAN ADVISORY", docs_url=None, redoc_url=None,
-                  openapi_url=None, lifespan=lifespan)
-    app.state.api_token = deployment.session_secret if deployment else secrets.token_urlsafe(32)
-    app.state.repository = repository
+    app = FastAPI(title="BALLAN Advisory", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
     app.state.knowledge_base = kb
     app.state.workspace = workspace
+    app.state.accounts = accounts
+    app.state.limiter = limiter
 
+    # Request guard -----------------------------------------------------------
     @app.middleware("http")
-    async def local_security(request: Request, call_next):
-        """Reject DNS rebinding, cross-origin calls, oversized bodies, and untrusted API clients."""
-        if deployment:
-            if request.url.netloc != deployment.origin.split('://', 1)[1]:
+    async def guard(request: Request, call_next):
+        """Block DNS rebinding, cross-site writes, and oversized bodies."""
+        if settings.online:
+            if request.url.netloc != settings.public_host:
                 return reject("This application host is not configured.", 403)
-            if not deployment.authorized(request.headers.get('authorization', '')):
-                response = reject("Sign in to the private assessment workspace.", 401)
-                response.headers['WWW-Authenticate'] = 'Basic realm="AWS BALLAN ADVISORY", charset="UTF-8"'
-                return response
-            expected_origin = deployment.origin
+            expected_origin = settings.public_origin
         else:
             if request.url.hostname not in {"127.0.0.1", "localhost"}:
                 return reject("Only local application hosts are allowed.", 403)
@@ -125,27 +124,25 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         origin = request.headers.get("origin")
         if origin and origin != expected_origin:
             return reject("Cross-origin requests are not allowed.", 403)
-        if request.url.path.startswith("/api/"):
-            token = request.headers.get("x-advisory-token", "")
-            if not secrets.compare_digest(token, app.state.api_token):
-                return reject("Reopen the application to restore your session.", 403)
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            # A custom header cannot be sent cross-site without a CORS preflight we never grant.
+            if request.url.path.startswith("/api/") and request.headers.get("x-requested-with") != "fetch":
+                return reject("Missing request header.", 403)
             body = bytearray()
             async for chunk in request.stream():
                 body.extend(chunk)
                 if len(body) > MAX_BODY_BYTES:
                     return reject("Request is too large.", 413)
             request._body = bytes(body)
-        response = await call_next(request)
-        return harden(response)
+        return harden(await call_next(request))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, error: RequestValidationError):
-        # Pydantic's default response echoes input, which might include an API key.
-        fields = [".".join(str(p) for p in e["loc"]) for e in error.errors()]
-        if "body.folder_id" in fields:
-            return JSONResponse({"detail": "Choose an existing folder before creating an assessment."}, status_code=422)
-        return JSONResponse({"detail": "Invalid assessment fields: " + ", ".join(fields)}, status_code=422)
+        # The default response echoes input, which might include a password.
+        fields = sorted({str(e["loc"][-1]) for e in error.errors() if e.get("loc")})
+        if "folder_id" in fields:
+            return JSONResponse({"detail": "Choose an existing folder."}, status_code=422)
+        return JSONResponse({"detail": "Check these fields: " + ", ".join(fields)}, status_code=422)
 
     @app.exception_handler(StorageConflict)
     async def storage_conflict(_: Request, error: StorageConflict):
@@ -153,155 +150,369 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     @app.exception_handler(StorageNotFound)
     async def storage_not_found(_: Request, error: StorageNotFound):
-        return JSONResponse({"detail": "The assessment or folder could not be found."}, status_code=404)
+        return JSONResponse({"detail": "That item could not be found."}, status_code=404)
 
     @app.exception_handler(StorageError)
     async def storage_error(_: Request, error: StorageError):
-        return JSONResponse({"detail": "The assessment database is unavailable. Check the storage connection and available space."}, status_code=500)
+        return JSONResponse({"detail": "The database is unavailable. Try again shortly."}, status_code=500)
+
+    # Sessions and guards -------------------------------------------------------
+    def session_user(request: Request) -> dict[str, Any] | None:
+        if not hasattr(request.state, "user"):
+            request.state.user = accounts.session_user(request.cookies.get(cookie_name))
+        return request.state.user
+
+    def require_user(request: Request) -> dict[str, Any]:
+        user = session_user(request)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Sign in to continue.")
+        return user
+
+    def require_admin(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+        if user["role"] != "admin":
+            raise HTTPException(status_code=403, detail="Admin access is required.")
+        return user
+
+    def start_session(response: Response, user: dict[str, Any]) -> None:
+        response.set_cookie(cookie_name, accounts.create_session(user["id"]), max_age=SESSION_DAYS * 86400,
+                            httponly=True, secure=settings.cookie_secure, samesite="lax", path="/")
+
+    def allowed(user: dict[str, Any], owner_id: str | None) -> bool:
+        return user["role"] == "admin" or owner_id == user["id"]
+
+    def own_folder(user: dict[str, Any], folder_id: str) -> None:
+        if not allowed(user, workspace.folder_owner(folder_id)):
+            raise StorageNotFound("Folder not found.")
+
+    def own_assessment(user: dict[str, Any], assessment_id: str) -> None:
+        if not allowed(user, workspace.assessment_owner(assessment_id)):
+            raise StorageNotFound("Assessment not found.")
+
+    def own_report(user: dict[str, Any], report_id: str) -> dict[str, Any]:
+        meta = workspace.report_meta(report_id)
+        if not allowed(user, meta["owner_id"]):
+            raise StorageNotFound("Report not found.")
+        return meta
+
+    # Pages ---------------------------------------------------------------------
+    def page(name: str, status_code: int = 200) -> HTMLResponse:
+        return HTMLResponse((PAGES / f"{name}.html").read_text(encoding="utf-8"), status_code=status_code)
+
+    def to_login(path: str) -> RedirectResponse:
+        return RedirectResponse(f"/login?next={path}", status_code=303)
 
     @app.get("/", response_class=HTMLResponse)
-    async def index() -> HTMLResponse:
-        html = (RESOURCE_ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        return HTMLResponse(html.replace("__APP_TOKEN__", app.state.api_token))
+    async def home():
+        return page("home")
+
+    @app.get("/login", response_class=HTMLResponse)
+    async def login_page(request: Request):
+        return RedirectResponse("/app", status_code=303) if session_user(request) else page("login")
+
+    @app.get("/signup", response_class=HTMLResponse)
+    async def signup_page(request: Request):
+        return RedirectResponse("/app", status_code=303) if session_user(request) else page("signup")
+
+    @app.get("/app", response_class=HTMLResponse)
+    async def app_page(request: Request):
+        return page("app") if session_user(request) else to_login("/app")
+
+    @app.get("/account", response_class=HTMLResponse)
+    async def account_page(request: Request):
+        return page("account") if session_user(request) else to_login("/account")
+
+    @app.get("/admin", response_class=HTMLResponse)
+    async def admin_page(request: Request):
+        user = session_user(request)
+        if user is None:
+            return to_login("/admin")
+        return page("admin") if user["role"] == "admin" else page("forbidden", 403)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/api/knowledge")
+    # Authentication --------------------------------------------------------------
+    @app.post("/api/auth/signup", status_code=201)
+    async def signup(payload: SignupIn, response: Response) -> dict:
+        user = accounts.create_user(payload.email, payload.name, payload.password)
+        start_session(response, user)
+        return {"user": user}
+
+    @app.post("/api/auth/login")
+    async def login(payload: LoginIn, request: Request, response: Response) -> dict:
+        key = f"{request.client.host if request.client else ''}|{payload.email}"
+        if limiter.blocked(key):
+            raise HTTPException(status_code=429, detail="Too many attempts. Wait 15 minutes and try again.")
+        user = accounts.authenticate(payload.email, payload.password)
+        if user is None:
+            limiter.fail(key)
+            raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+        limiter.reset(key)
+        start_session(response, user)
+        return {"user": user}
+
+    @app.post("/api/auth/logout")
+    async def logout(request: Request, response: Response) -> dict:
+        accounts.delete_session(request.cookies.get(cookie_name))
+        response.delete_cookie(cookie_name, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax")
+        return {"ok": True}
+
+    @app.get("/api/session")
+    async def session(request: Request) -> dict:
+        """Who is signed in, or null. Lets public pages pick their header links."""
+        return {"user": session_user(request)}
+
+    @app.get("/api/me")
+    async def me(user: dict = Depends(require_user)) -> dict:
+        return {"user": user}
+
+    @app.patch("/api/me")
+    async def update_me(payload: ProfileIn, user: dict = Depends(require_user)) -> dict:
+        return {"user": accounts.update_user(user["id"], name=payload.name, email=payload.email)}
+
+    @app.post("/api/me/password")
+    async def change_password(payload: PasswordIn, response: Response, user: dict = Depends(require_user)) -> dict:
+        if not accounts.check_password(user["id"], payload.current_password):
+            raise HTTPException(status_code=400, detail="Your current password is incorrect.")
+        updated = accounts.update_user(user["id"], password=payload.new_password)  # Ends every session.
+        start_session(response, updated)
+        return {"user": updated}
+
+    # Customer workspace (owner-scoped) -----------------------------------------
+    api = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
+
+    @api.get("/knowledge")
     async def knowledge() -> dict:
         return kb.public_data()
 
-    @app.get("/api/workspace")
-    async def workspace_overview() -> dict:
-        return {"folders": workspace.list_folders(), "assessments": workspace.list_assessments()}
+    @api.get("/workspace")
+    async def workspace_overview(user: dict = Depends(require_user)) -> dict:
+        return {"folders": workspace.list_folders(owner_id=user["id"]),
+                "assessments": workspace.list_assessments(owner_id=user["id"])}
 
-    @app.post("/api/folders", status_code=201)
-    async def create_folder(payload: FolderCreate) -> dict:
-        return workspace.create_folder(payload.name)
+    @api.post("/folders", status_code=201)
+    async def create_folder(payload: FolderCreate, user: dict = Depends(require_user)) -> dict:
+        return workspace.create_folder(payload.name, owner_id=user["id"])
 
-    @app.patch("/api/folders/{folder_id}")
-    async def rename_folder(folder_id: str, payload: FolderRename) -> dict:
+    @api.patch("/folders/{folder_id}")
+    async def rename_folder(folder_id: str, payload: FolderRename, user: dict = Depends(require_user)) -> dict:
+        own_folder(user, folder_id)
         return workspace.rename_folder(folder_id, payload.name, payload.revision)
 
-    @app.delete("/api/folders/{folder_id}")
-    async def delete_folder(folder_id: str, payload: FolderRemoval) -> dict:
+    @api.delete("/folders/{folder_id}")
+    async def delete_folder(folder_id: str, payload: FolderRemoval, user: dict = Depends(require_user)) -> dict:
+        own_folder(user, folder_id)
         return workspace.delete_folder(folder_id, payload.revision)
 
-    @app.patch("/api/assessments/{assessment_id}/folder")
-    async def move_assessment(assessment_id: str, payload: AssessmentMove) -> dict:
-        return workspace.move_assessment(assessment_id, payload.folder_id, payload.revision)
-
-    @app.post("/api/assessments", status_code=201)
-    async def create_assessment(payload: AssessmentCreate) -> dict:
+    @api.post("/assessments", status_code=201)
+    async def create_assessment(payload: AssessmentCreate, user: dict = Depends(require_user)) -> dict:
+        own_folder(user, payload.folder_id)
         try:
             scope = kb.normalize_scope(payload.scope)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
         return workspace.create_assessment(payload.title.strip(), scope.model_dump(mode="json"), payload.folder_id)
 
-    @app.get("/api/assessments/{assessment_id}")
-    async def get_assessment(assessment_id: str) -> dict:
+    @api.get("/assessments/{assessment_id}")
+    async def get_assessment(assessment_id: str, user: dict = Depends(require_user)) -> dict:
+        own_assessment(user, assessment_id)
         assessment = workspace.get_assessment(assessment_id)
         if assessment is None:
-            raise HTTPException(status_code=404, detail="Assessment not found.")
+            raise StorageNotFound("Assessment not found.")
         return assessment
 
-    @app.put("/api/assessments/{assessment_id}")
-    async def save_assessment(assessment_id: str, payload: AssessmentUpdate) -> dict:
+    @api.put("/assessments/{assessment_id}")
+    async def save_assessment(assessment_id: str, payload: AssessmentUpdate, user: dict = Depends(require_user)) -> dict:
+        own_assessment(user, assessment_id)
         assessment = workspace.get_assessment(assessment_id)
-        if assessment is None:
-            raise HTTPException(status_code=404, detail="Assessment not found.")
         scope = AssessmentScope.model_validate(assessment["scope"])
-        allowed_questions = {q.id for q in kb.scope_questions(scope)}
-        if set(payload.answers) - allowed_questions:
+        if set(payload.answers) - {q.id for q in kb.scope_questions(scope)}:
             raise HTTPException(status_code=422, detail="Draft contains answers outside its assessment scope.")
         if payload.selected_category is not None and payload.selected_category not in kb.scope_categories(scope):
             raise HTTPException(status_code=422, detail="Selected category is outside this assessment scope.")
         return workspace.save_assessment(
-            assessment_id, title=payload.title.strip(), answers=payload.answers,
-            notes=payload.notes, plan_status=payload.plan_status,
-            expected_revision=payload.revision, selected_category=payload.selected_category,
-        )
+            assessment_id, title=payload.title.strip(), answers=payload.answers, notes=payload.notes,
+            plan_status=payload.plan_status, expected_revision=payload.revision,
+            selected_category=payload.selected_category)
 
-    @app.delete("/api/assessments/{assessment_id}")
-    async def delete_assessment(assessment_id: str, revision: int) -> dict:
+    @api.patch("/assessments/{assessment_id}/folder")
+    async def move_assessment(assessment_id: str, payload: AssessmentMove, user: dict = Depends(require_user)) -> dict:
+        own_assessment(user, assessment_id)
+        own_folder(user, payload.folder_id)
+        return workspace.move_assessment(assessment_id, payload.folder_id, payload.revision)
+
+    @api.delete("/assessments/{assessment_id}")
+    async def delete_assessment(assessment_id: str, revision: int, user: dict = Depends(require_user)) -> dict:
+        own_assessment(user, assessment_id)
         if revision < 1:
             raise HTTPException(status_code=422, detail="A current assessment revision is required.")
         if not workspace.delete_assessment(assessment_id, revision):
-            raise HTTPException(status_code=404, detail="Assessment not found.")
+            raise StorageNotFound("Assessment not found.")
         return {"deleted": True}
 
-    @app.post("/api/providers/test")
-    async def test_provider(settings: ProviderSettings) -> dict:
-        sample = AssessmentResult(id="connection-test", title="Connection test",
-            knowledge_base_version="test", answers={}, summary="Synthetic test only",
-            recommendations=[ServiceRecommendation(service_id="s3", name="Amazon S3",
-                category="storage", reason="Website files require object storage.")])
-        async with generation_lock:
-            result = await enrich_report(sample, settings)
-        return {"ok": result.provider_used == settings.provider,
-                "provider": settings.provider, "model": settings.model or DEFAULT_MODELS[settings.provider],
-                "message": result.provider_notice}
-
-    @app.post("/api/evaluate")
-    async def evaluate(payload: AssessmentRequest) -> dict:
-        if deployment and not payload.assessment_id:
-            raise HTTPException(status_code=422, detail="Create and save an assessment in a folder before generating its advisory.")
+    @api.post("/evaluate")
+    async def evaluate(payload: AssessmentRequest, user: dict = Depends(require_user)) -> dict:
+        own_assessment(user, payload.assessment_id)
         try:
             scope = kb.normalize_scope(payload.scope)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
-        if payload.assessment_id:
-            assessment = workspace.get_assessment(payload.assessment_id)
-            if assessment is None:
-                raise HTTPException(status_code=404, detail="Assessment not found.")
-            persisted_answers = {key: str(value.value) for key, value in payload.answers.items()}
-            if (payload.revision != assessment["revision"]
-                    or scope.model_dump(mode="json") != assessment["scope"]
-                    or persisted_answers != assessment["answers"]
-                    or payload.title.strip() != assessment["title"]):
-                raise HTTPException(status_code=409, detail="Save the current draft before generating its advisory.")
+        assessment = workspace.get_assessment(payload.assessment_id)
+        answers = {key: str(value.value) for key, value in payload.answers.items()}
+        if (payload.revision != assessment["revision"] or scope.model_dump(mode="json") != assessment["scope"]
+                or answers != assessment["answers"] or payload.title.strip() != assessment["title"]):
+            raise HTTPException(status_code=409, detail="Save the current draft before generating its advisory.")
         try:
-            result = RuleEvaluator(kb).evaluate(payload.title.strip() or "Untitled website", payload.answers, scope)
+            result = RuleEvaluator(kb).evaluate(payload.title.strip(), payload.answers, scope)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
         async with generation_lock:
-            result = await enrich_report(result, payload.settings)
-        if payload.assessment_id:
-            snapshot = workspace.save_report(payload.assessment_id, result, payload.revision)
-            return {"report": result.model_dump(mode="json"), "handle": snapshot["id"],
-                    "assessment": workspace.get_assessment(payload.assessment_id)}
-        handle = repository.put(result)
-        return {"report": result.model_dump(mode="json"), "handle": handle}
+            result = await enrich_report(result, ai)
+        snapshot = workspace.save_report(payload.assessment_id, result, payload.revision)
+        return {"report": result.model_dump(mode="json"), "handle": snapshot["id"],
+                "assessment": workspace.get_assessment(payload.assessment_id)}
 
-    @app.get("/api/reports/{handle}")
-    async def get_report(handle: str) -> dict:
-        result = workspace.get_report(handle) or repository.get(handle)
-        if result is None:
-            raise HTTPException(status_code=404, detail="Report not found or expired.")
-        return {"report": result.model_dump(mode="json"), "handle": handle}
+    @api.get("/reports/{report_id}")
+    async def get_report(report_id: str, user: dict = Depends(require_user)) -> dict:
+        meta = own_report(user, report_id)
+        result = workspace.get_report(report_id)
+        return {"report": result.model_dump(mode="json"), "handle": report_id, "assessment_id": meta["assessment_id"]}
 
-    @app.get("/api/reports/{handle}/export")
-    async def export(handle: str, format: str = "md") -> Response:
+    @api.get("/reports/{report_id}/export")
+    async def export(report_id: str, format: str = "md", user: dict = Depends(require_user)) -> Response:
         if format not in {"md", "txt"}:
             raise HTTPException(status_code=400, detail="Choose md or txt export.")
-        result = workspace.get_report(handle) or repository.get(handle)
-        if result is None:
-            raise HTTPException(status_code=404, detail="Report expired. Generate the assessment again.")
-        report = AdvisoryReport(result)
+        own_report(user, report_id)
+        report = AdvisoryReport(workspace.get_report(report_id))
         content = report.to_markdown() if format == "md" else report.to_text()
-        media_type = "text/markdown" if format == "md" else "text/plain"
-        return Response(content, media_type=media_type,
+        return Response(content, media_type="text/markdown" if format == "md" else "text/plain",
                         headers={"Content-Disposition": f'attachment; filename="{report.filename(format)}"'})
 
-    app.mount("/static", StaticFiles(directory=RESOURCE_ROOT / "static"), name="static")
+    app.include_router(api)
+
+    # Admin dashboard API --------------------------------------------------------
+    admin = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
+
+    def ai_status() -> dict:
+        return {"provider": ai.provider, "model": ai.model or DEFAULT_MODELS[ai.provider],
+                "configured_provider": settings.ai_provider,
+                "missing_key": settings.ai_provider != "mock" and not settings.ai_api_key}
+
+    @admin.get("/overview")
+    async def overview() -> dict:
+        return {"counts": workspace.counts(), "ai": ai_status(), "knowledge_base": kb.version,
+                "database": "PostgreSQL" if settings.database_url else "SQLite"}
+
+    @admin.post("/ai-test")
+    async def ai_test() -> dict:
+        sample = AssessmentResult(id="connection-test", title="Connection test", knowledge_base_version="test",
+                                  answers={}, summary="Synthetic test only",
+                                  recommendations=[ServiceRecommendation(service_id="s3", name="Amazon S3",
+                                                   category="storage", reason="Website files require object storage.")])
+        async with generation_lock:
+            result = await enrich_report(sample, ai)
+        return {"ok": ai.provider == "mock" or result.provider_used == ai.provider,
+                **ai_status(), "message": result.provider_notice}
+
+    @admin.get("/users")
+    async def admin_users() -> list[dict]:
+        return accounts.list_users()
+
+    @admin.post("/users", status_code=201)
+    async def admin_create_user(payload: AdminUserCreate) -> dict:
+        return accounts.create_user(payload.email, payload.name, payload.password, payload.role)
+
+    @admin.patch("/users/{user_id}")
+    async def admin_update_user(user_id: str, payload: AdminUserUpdate) -> dict:
+        return accounts.update_user(user_id, name=payload.name, email=payload.email,
+                                    role=payload.role, password=payload.password)
+
+    @admin.delete("/users/{user_id}")
+    async def admin_delete_user(user_id: str, current: dict = Depends(require_admin)) -> dict:
+        if user_id == current["id"]:
+            raise HTTPException(status_code=409, detail="You cannot delete your own account here.")
+        accounts.delete_user(user_id)
+        return {"deleted": True}
+
+    @admin.get("/folders")
+    async def admin_folders() -> list[dict]:
+        return workspace.admin_folders()
+
+    @admin.post("/folders", status_code=201)
+    async def admin_create_folder(payload: AdminFolderCreate) -> dict:
+        return workspace.create_folder(payload.name, owner_id=payload.owner_id)
+
+    @admin.patch("/folders/{folder_id}")
+    async def admin_update_folder(folder_id: str, payload: AdminFolderUpdate) -> dict:
+        workspace.folder_owner(folder_id)
+        if payload.name is not None:
+            current = next(f for f in workspace.list_folders() if f["id"] == _identifier(folder_id))
+            workspace.rename_folder(folder_id, payload.name, current["revision"])
+        if payload.owner_id is not None:
+            workspace.set_folder_owner(folder_id, payload.owner_id)
+        return next(f for f in workspace.admin_folders() if f["id"] == _identifier(folder_id))
+
+    @admin.delete("/folders/{folder_id}")
+    async def admin_delete_folder(folder_id: str) -> dict:
+        workspace.folder_owner(folder_id)
+        current = next(f for f in workspace.list_folders() if f["id"] == _identifier(folder_id))
+        return workspace.delete_folder(folder_id, current["revision"])
+
+    @admin.get("/assessments")
+    async def admin_assessments() -> list[dict]:
+        return workspace.admin_assessments()
+
+    @admin.post("/assessments", status_code=201)
+    async def admin_create_assessment(payload: AdminAssessmentCreate) -> dict:
+        workspace.folder_owner(payload.folder_id)
+        try:
+            scope = kb.normalize_scope(payload.scope)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+        return workspace.create_assessment(payload.title, scope.model_dump(mode="json"), payload.folder_id)
+
+    @admin.patch("/assessments/{assessment_id}")
+    async def admin_update_assessment(assessment_id: str, payload: AdminAssessmentUpdate) -> dict:
+        current = workspace.get_assessment(assessment_id)
+        if current is None:
+            raise StorageNotFound("Assessment not found.")
+        if payload.folder_id is not None and payload.folder_id != current["folder_id"]:
+            current = workspace.move_assessment(assessment_id, payload.folder_id, current["revision"])
+        if any(value is not None for value in (payload.title, payload.plan_status, payload.notes)):
+            current = workspace.save_assessment(
+                assessment_id, title=(payload.title or current["title"]).strip(), answers=current["answers"],
+                notes=current["notes"] if payload.notes is None else payload.notes,
+                plan_status=payload.plan_status or current["plan_status"],
+                expected_revision=current["revision"], selected_category=current["selected_category"])
+        return current
+
+    @admin.delete("/assessments/{assessment_id}")
+    async def admin_delete_assessment(assessment_id: str) -> dict:
+        current = workspace.get_assessment(assessment_id)
+        if current is None or not workspace.delete_assessment(assessment_id, current["revision"]):
+            raise StorageNotFound("Assessment not found.")
+        return {"deleted": True}
+
+    @admin.get("/reports")
+    async def admin_reports() -> list[dict]:
+        return workspace.admin_reports()
+
+    @admin.delete("/reports/{report_id}")
+    async def admin_delete_report(report_id: str) -> dict:
+        if not workspace.delete_report(report_id):
+            raise StorageNotFound("Report not found.")
+        return {"deleted": True}
+
+    app.include_router(admin)
+    app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     return app
 
 
+
 def main() -> None:
-    """Run the independent browser application; no desktop renderer is required."""
-    parser = argparse.ArgumentParser(description="AWS BALLAN ADVISORY · Web workspace")
+    load_dotenv()
+    parser = argparse.ArgumentParser(description="BALLAN Advisory web app")
     parser.add_argument("--port", type=int, default=8767)
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
@@ -311,11 +522,10 @@ def main() -> None:
         server_socket.bind(("127.0.0.1", args.port))
     except OSError:
         server_socket.close()
-        parser.exit(1, "Could not open the local port. Close the other server or choose another --port.\n")
-    url = f"http://127.0.0.1:{server_socket.getsockname()[1]}"
-    print(f"AWS BALLAN ADVISORY is running at {url} — open this URL in your browser.", flush=True)
-    server = uvicorn.Server(uvicorn.Config(create_app(), log_level="warning", access_log=False))
-    server.run(sockets=[server_socket])
+        parser.exit(1, "Could not open the port. Close the other server or choose another --port.\n")
+    application = create_app()
+    print(f"BALLAN Advisory is running at http://127.0.0.1:{server_socket.getsockname()[1]}", flush=True)
+    uvicorn.Server(uvicorn.Config(application, log_level="warning", access_log=False)).run(sockets=[server_socket])
 
 
 if __name__ == "__main__":

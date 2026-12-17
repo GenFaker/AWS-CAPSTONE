@@ -1,2 +1,0 @@
-# Optional browser integration testing only; install Chromium using Playwright.
-playwright==1.62.0

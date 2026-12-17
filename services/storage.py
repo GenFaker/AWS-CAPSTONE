@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from models.domain import Answer, AssessmentResult, AssessmentScope
 from models.workspace import AssessmentCreate, AssessmentUpdate, FolderCreate
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 RECOVERY_FOLDER_ID = str(uuid5(NAMESPACE_URL, "aegis:recovered-assessments"))
 
 
@@ -99,10 +99,26 @@ class PersistentWorkspace:
             try:
                 connection.execute("PRAGMA journal_mode = WAL")
                 version = connection.execute("PRAGMA user_version").fetchone()[0]
-                if version not in {0, SCHEMA_VERSION}:
+                if version not in {0, 1, SCHEMA_VERSION}:
                     raise StorageError("This workspace was created by a newer application version. Update Aegis before opening it.")
                 connection.executescript("""
                     BEGIN IMMEDIATE;
+                    CREATE TABLE IF NOT EXISTS users (
+                        id TEXT PRIMARY KEY,
+                        email TEXT NOT NULL UNIQUE,
+                        name TEXT NOT NULL,
+                        password_hash TEXT NOT NULL,
+                        role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS sessions (
+                        token_hash TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        created_at TEXT NOT NULL,
+                        expires_at TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_session_user ON sessions(user_id);
                     CREATE TABLE IF NOT EXISTS folders (
                         id TEXT PRIMARY KEY,
                         name TEXT NOT NULL,
@@ -130,7 +146,7 @@ class PersistentWorkspace:
                     );
                     CREATE INDEX IF NOT EXISTS idx_assessment_folder ON assessments(folder_id);
                     CREATE INDEX IF NOT EXISTS idx_report_assessment ON reports(assessment_id, created_at DESC);
-                    PRAGMA user_version = 1;
+                    PRAGMA user_version = 2;
                     COMMIT;
                 """)
                 # Earlier versions allowed unfiled assessments. Repair their folder
@@ -138,6 +154,9 @@ class PersistentWorkspace:
                 connection.execute("BEGIN IMMEDIATE")
                 if "revision" not in {row[1] for row in connection.execute("PRAGMA table_info(folders)")}:
                     connection.execute("ALTER TABLE folders ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
+                if "owner_id" not in {row[1] for row in connection.execute("PRAGMA table_info(folders)")}:
+                    connection.execute("ALTER TABLE folders ADD COLUMN owner_id TEXT REFERENCES users(id) ON DELETE CASCADE")
+                connection.execute("CREATE INDEX IF NOT EXISTS idx_folder_owner ON folders(owner_id)")
                 orphaned = connection.execute("""SELECT COUNT(*) FROM assessments a
                     WHERE a.folder_id IS NULL OR NOT EXISTS
                     (SELECT 1 FROM folders f WHERE f.id=a.folder_id)""").fetchone()[0]
@@ -183,21 +202,138 @@ class PersistentWorkspace:
             "created_at": row["created_at"], "updated_at": row["updated_at"],
         }
 
-    def create_folder(self, name: str) -> dict[str, Any]:
+    def create_folder(self, name: str, owner_id: str | None = None) -> dict[str, Any]:
         """Create a logical display folder with an opaque generated ID."""
         name = FolderCreate(name=name).name
-        item = {"id": str(uuid4()), "name": name, "created_at": _now(), "assessment_count": 0, "revision": 1}
+        owner = _identifier(owner_id) if owner_id else None
+        item = {"id": str(uuid4()), "name": name, "created_at": _now(), "assessment_count": 0,
+                "revision": 1, "owner_id": owner, "recovered": False}
         with self._transaction(write=True) as connection:
-            connection.execute("INSERT INTO folders(id,name,created_at) VALUES(?,?,?)", (item["id"], name, item["created_at"]))
+            if owner and not connection.execute("SELECT 1 FROM users WHERE id=?", (owner,)).fetchone():
+                raise StorageNotFound("The folder owner was not found.")
+            connection.execute("INSERT INTO folders(id,name,created_at,owner_id) VALUES(?,?,?,?)",
+                               (item["id"], name, item["created_at"], owner))
         return item
 
-    def list_folders(self) -> list[dict[str, Any]]:
-        """List logical folders and current assessment counts."""
+    def list_folders(self, owner_id: str | None = None) -> list[dict[str, Any]]:
+        """List logical folders and current assessment counts, optionally for one owner."""
+        predicate, parameters = "", ()
+        if owner_id:
+            predicate, parameters = " WHERE f.owner_id=?", (_identifier(owner_id),)
         with self._transaction() as connection:
-            rows = connection.execute("""SELECT f.id,f.name,f.created_at,f.revision,COUNT(a.id) AS assessment_count
-                FROM folders f LEFT JOIN assessments a ON a.folder_id=f.id
-                GROUP BY f.id ORDER BY f.created_at,f.id""").fetchall()
+            rows = connection.execute("""SELECT f.id,f.name,f.created_at,f.revision,f.owner_id,COUNT(a.id) AS assessment_count
+                FROM folders f LEFT JOIN assessments a ON a.folder_id=f.id""" + predicate + """
+                GROUP BY f.id ORDER BY f.created_at,f.id""", parameters).fetchall()
             return [{**dict(row), "recovered": row["id"] == RECOVERY_FOLDER_ID} for row in rows]
+
+    # Ownership lookups. Each raises StorageNotFound for a missing item.
+    def folder_owner(self, folder_id: str) -> str | None:
+        identifier = _identifier(folder_id)
+        with self._transaction() as connection:
+            row = connection.execute("SELECT owner_id FROM folders WHERE id=?", (identifier,)).fetchone()
+        if row is None:
+            raise StorageNotFound("Folder not found.")
+        return row["owner_id"]
+
+    def assessment_owner(self, assessment_id: str) -> str | None:
+        identifier = _identifier(assessment_id)
+        with self._transaction() as connection:
+            row = connection.execute("""SELECT f.owner_id FROM assessments a
+                LEFT JOIN folders f ON f.id=a.folder_id WHERE a.id=?""", (identifier,)).fetchone()
+        if row is None:
+            raise StorageNotFound("Assessment not found.")
+        return row["owner_id"]
+
+    def report_meta(self, report_id: str) -> dict[str, Any]:
+        """Return the assessment and owner a saved report belongs to."""
+        identifier = _identifier(report_id)
+        with self._transaction() as connection:
+            row = connection.execute("""SELECT r.assessment_id,f.owner_id FROM reports r
+                JOIN assessments a ON a.id=r.assessment_id
+                LEFT JOIN folders f ON f.id=a.folder_id WHERE r.id=?""", (identifier,)).fetchone()
+        if row is None:
+            raise StorageNotFound("Report not found.")
+        return {"assessment_id": row["assessment_id"], "owner_id": row["owner_id"]}
+
+    def claim_unowned_folders(self, owner_id: str) -> int:
+        """Give folders created before accounts existed to the administrator."""
+        owner = _identifier(owner_id)
+        with self._transaction(write=True) as connection:
+            count = connection.execute("SELECT COUNT(*) FROM folders WHERE owner_id IS NULL").fetchone()[0]
+            if count:
+                connection.execute("UPDATE folders SET owner_id=?,revision=revision+1 WHERE owner_id IS NULL", (owner,))
+        return count
+
+    def set_folder_owner(self, folder_id: str, owner_id: str) -> dict[str, Any]:
+        identifier, owner = _identifier(folder_id), _identifier(owner_id)
+        with self._transaction(write=True) as connection:
+            if not connection.execute("SELECT 1 FROM folders WHERE id=?", (identifier,)).fetchone():
+                raise StorageNotFound("Folder not found.")
+            if not connection.execute("SELECT 1 FROM users WHERE id=?", (owner,)).fetchone():
+                raise StorageNotFound("User not found.")
+            connection.execute("UPDATE folders SET owner_id=?,revision=revision+1 WHERE id=?", (owner, identifier))
+        return next(folder for folder in self.list_folders() if folder["id"] == identifier)
+
+    # Administrator listings across every account.
+    def admin_folders(self) -> list[dict[str, Any]]:
+        with self._transaction() as connection:
+            rows = connection.execute("""SELECT f.id,f.name,f.created_at,f.revision,f.owner_id,
+                u.email AS owner_email,
+                (SELECT COUNT(*) FROM assessments a WHERE a.folder_id=f.id) AS assessment_count
+                FROM folders f LEFT JOIN users u ON u.id=f.owner_id
+                ORDER BY f.created_at DESC,f.id""").fetchall()
+            return [dict(row) for row in rows]
+
+    def admin_assessments(self) -> list[dict[str, Any]]:
+        with self._transaction() as connection:
+            rows = connection.execute("""SELECT a.*,f.name AS folder_name,u.email AS owner_email,
+                (SELECT COUNT(*) FROM reports r WHERE r.assessment_id=a.id) AS report_count
+                FROM assessments a LEFT JOIN folders f ON f.id=a.folder_id
+                LEFT JOIN users u ON u.id=f.owner_id
+                ORDER BY a.updated_at DESC,a.id""").fetchall()
+            items = []
+            for row in rows:
+                item = self._assessment_row(row)
+                item.update(folder_name=row["folder_name"], owner_email=row["owner_email"],
+                            report_count=row["report_count"], answered_count=len(item["answers"]))
+                items.append(item)
+            return items
+
+    def admin_reports(self) -> list[dict[str, Any]]:
+        with self._transaction() as connection:
+            rows = connection.execute("""SELECT r.id,r.assessment_id,r.created_at,r.result_json,
+                a.title AS assessment_title,u.email AS owner_email
+                FROM reports r JOIN assessments a ON a.id=r.assessment_id
+                LEFT JOIN folders f ON f.id=a.folder_id LEFT JOIN users u ON u.id=f.owner_id
+                ORDER BY r.created_at DESC,r.id""").fetchall()
+            items = []
+            for row in rows:
+                result = json.loads(row["result_json"])
+                risks = [risk for service in result.get("recommendations", []) for risk in service.get("risks", [])]
+                items.append({"id": row["id"], "assessment_id": row["assessment_id"],
+                              "assessment_title": row["assessment_title"], "owner_email": row["owner_email"],
+                              "created_at": row["created_at"], "provider_used": result.get("provider_used", "mock"),
+                              "gaps": sum(risk.get("status") == "gap" for risk in risks),
+                              "unresolved": sum(risk.get("status") == "unresolved" for risk in risks)})
+            return items
+
+    def delete_report(self, report_id: str) -> bool:
+        identifier = _identifier(report_id)
+        with self._transaction(write=True) as connection:
+            if not connection.execute("SELECT 1 FROM reports WHERE id=?", (identifier,)).fetchone():
+                return False
+            connection.execute("DELETE FROM reports WHERE id=?", (identifier,))
+            return True
+
+    def counts(self) -> dict[str, int]:
+        with self._transaction() as connection:
+            def count(sql: str) -> int:
+                return int(connection.execute(sql).fetchone()[0])
+            return {"users": count("SELECT COUNT(*) FROM users"),
+                    "admins": count("SELECT COUNT(*) FROM users WHERE role='admin'"),
+                    "folders": count("SELECT COUNT(*) FROM folders"),
+                    "assessments": count("SELECT COUNT(*) FROM assessments"),
+                    "reports": count("SELECT COUNT(*) FROM reports")}
 
     def rename_folder(self, folder_id: str, name: str, revision: int) -> dict[str, Any]:
         identifier = _identifier(folder_id)
@@ -253,15 +389,19 @@ class PersistentWorkspace:
         assert result is not None
         return result
 
-    def list_assessments(self, folder_id: str | None = None) -> list[dict[str, Any]]:
-        """List all drafts/history summaries, optionally filtered to one folder."""
-        parameters: tuple[str, ...] = ()
-        predicate = ""
+    def list_assessments(self, folder_id: str | None = None, owner_id: str | None = None) -> list[dict[str, Any]]:
+        """List draft/history summaries, optionally filtered to one folder or owner."""
+        conditions: list[str] = []
+        parameters: list[str] = []
         if folder_id:
-            parameters = (_identifier(folder_id),)
-            predicate = " WHERE a.folder_id=?"
+            conditions.append("a.folder_id=?")
+            parameters.append(_identifier(folder_id))
+        if owner_id:
+            conditions.append("f.owner_id=?")
+            parameters.append(_identifier(owner_id))
+        predicate = (" WHERE " + " AND ".join(conditions)) if conditions else ""
         with self._transaction() as connection:
-            rows = connection.execute("SELECT a.*,(SELECT COUNT(*) FROM reports r WHERE r.assessment_id=a.id) AS report_count FROM assessments a" + predicate + " ORDER BY a.updated_at DESC,a.id", parameters).fetchall()
+            rows = connection.execute("SELECT a.*,(SELECT COUNT(*) FROM reports r WHERE r.assessment_id=a.id) AS report_count FROM assessments a LEFT JOIN folders f ON f.id=a.folder_id" + predicate + " ORDER BY a.updated_at DESC,a.id", tuple(parameters)).fetchall()
             summaries = []
             for row in rows:
                 item = self._assessment_row(row)

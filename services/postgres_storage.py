@@ -70,9 +70,21 @@ class PostgresWorkspace(PersistentWorkspace):
         with self._transaction(write=True) as connection:
             connection.execute('CREATE SCHEMA IF NOT EXISTS aws_ballan')
             connection.execute('SET LOCAL search_path TO aws_ballan, public')
+            connection.execute('''CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
+            connection.execute('''CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL, expires_at TEXT NOT NULL)''')
+            connection.execute('CREATE INDEX IF NOT EXISTS idx_session_user ON sessions(user_id)')
             connection.execute('''CREATE TABLE IF NOT EXISTS folders (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL,
                 revision INTEGER NOT NULL DEFAULT 1)''')
+            connection.execute('ALTER TABLE folders ADD COLUMN IF NOT EXISTS owner_id TEXT REFERENCES users(id) ON DELETE CASCADE')
+            connection.execute('CREATE INDEX IF NOT EXISTS idx_folder_owner ON folders(owner_id)')
             connection.execute('''CREATE TABLE IF NOT EXISTS assessments (
                 id TEXT PRIMARY KEY, title TEXT NOT NULL, scope_json TEXT NOT NULL,
                 folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,

@@ -3,13 +3,19 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 from app import create_app
+from conftest import CUSTOMER, log_in, make_client, sign_up
 
 @pytest.fixture()
 def api(tmp_path):
     app=create_app(tmp_path/'durable')
-    with TestClient(app,base_url='http://127.0.0.1') as client:
-        client.headers['X-Advisory-Token']=app.state.api_token
+    with make_client(app) as client:
+        sign_up(client)
         yield client,app
+
+def reopen(tmp_path):
+    reopened=make_client(create_app(tmp_path/'durable'))
+    log_in(reopened,CUSTOMER)
+    return reopened
 
 def create(client,scope=None,title='Customer portal',folder_id=None):
     if folder_id is None:
@@ -34,7 +40,7 @@ def test_creation_requires_existing_selected_folder(api, folder_value):
     assert client.get('/api/workspace').json()['assessments'] == []
 
 def generate(client,item,answers=None,**changes):
-    payload={'assessment_id':item['id'],'revision':item['revision'],'title':item['title'],'scope':item['scope'],'answers':item['answers'] if answers is None else answers,'settings':{'provider':'mock'}}
+    payload={'assessment_id':item['id'],'revision':item['revision'],'title':item['title'],'scope':item['scope'],'answers':item['answers'] if answers is None else answers}
     return client.post('/api/evaluate',json={**payload,**changes})
 
 def test_folder_and_multiple_drafts_survive_new_application(api,tmp_path):
@@ -44,8 +50,7 @@ def test_folder_and_multiple_drafts_survive_new_application(api,tmp_path):
     two=create(client,{'mode':'single','service_id':'rds'},title='Database plan')
     saved=client.put('/api/assessments/'+one['id'],json=draft(one,{'storage_files':'yes'}))
     assert saved.status_code==200
-    second_app=create_app(tmp_path/'durable')
-    with TestClient(second_app,base_url='http://127.0.0.1',headers={'X-Advisory-Token':second_app.state.api_token}) as reopened:
+    with reopen(tmp_path) as reopened:
         workspace=reopened.get('/api/workspace').json()
         assert len(workspace['assessments'])==2
         assert workspace['folders'][0]['assessment_count']==1
@@ -72,8 +77,7 @@ def test_scoped_saved_report_history_and_exports_are_durable(api,tmp_path):
     second=generate(client,item).json()
     assert len(second['assessment']['reports'])==2
     assert first.json()['handle']!=second['handle']
-    app2=create_app(tmp_path/'durable')
-    with TestClient(app2,base_url='http://127.0.0.1',headers={'X-Advisory-Token':app2.state.api_token}) as reopened:
+    with reopen(tmp_path) as reopened:
         original=reopened.get('/api/reports/'+result['handle']).json()['report']
         assert original['answers']['storage_iam']=='yes'
         current=reopened.get('/api/reports/'+second['handle']).json()['report']
@@ -138,7 +142,7 @@ def test_edit_during_ai_generation_preserves_newer_draft(api,monkeypatch):
     from models.domain import AssessmentScope
     client,application=api
     entered,release=Event(),Event()
-    async def delayed(result,settings):
+    async def delayed(result,settings):  # noqa: ARG001
         entered.set()
         await asyncio.to_thread(release.wait,5)
         return result
