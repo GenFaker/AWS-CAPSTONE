@@ -8,7 +8,7 @@ const RISK_STATUS = { gap: ['Control gap', 'badge-red'], unresolved: ['Unresolve
 const SEVERITY = { high: 'badge-red', medium: 'badge-amber', low: '' };
 const DOC_HOSTS = ['docs.aws.amazon.com', 'www.cisecurity.org', 'www.nist.gov', 'nvlpubs.nist.gov'];
 
-const state = { kb: null, folders: [], assessments: [], active: null, category: 0, dirty: false };
+const state = { kb: null, folders: [], assessments: [], active: null, category: 0, steps: [], step: 0, dirty: false };
 let saveTimer;
 let saving = Promise.resolve();
 let editVersion = 0;
@@ -184,13 +184,33 @@ async function newAssessment(folderId) {
   if (assessment) location.hash = `#/a/${assessment.id}`;
 }
 
-/* Assessment editor ------------------------------------------------------------- */
+/* Assessment editor: a step-by-step tree --------------------------------------------
+   Each category splits into "What you need" (requirements) and "Security controls".
+   A step opens once every step before it is answered; the last step reviews and generates. */
+function buildSteps(assessment) {
+  const questions = scopeQuestions(assessment.scope);
+  const steps = [];
+  scopeCategories(assessment.scope).forEach(category => {
+    const inCategory = questions.filter(q => q.category === category.id);
+    const requirements = inCategory.filter(q => q.kind === 'requirement');
+    const controls = inCategory.filter(q => q.kind === 'control');
+    if (requirements.length) steps.push({ category, kind: 'requirement', title: 'What you need', lead: 'Tell us what the website has to do. This decides which AWS services the advisory recommends.', questions: requirements });
+    if (controls.length) steps.push({ category, kind: 'control', title: 'Security controls', lead: 'Say which protections you plan to put in place for these services.', questions: controls });
+  });
+  steps.push({ review: true, title: 'Review and generate', questions: [] });
+  return steps;
+}
+const stepDone = step => step.questions.every(q => state.active.answers[q.id]);
+const firstOpen = () => { const i = state.steps.findIndex(s => !s.review && !stepDone(s)); return i === -1 ? state.steps.length - 1 : i; };
+const reachable = index => index <= firstOpen() || (!state.steps[index].review && stepDone(state.steps[index]));
+
 async function renderEditor(id) {
   if (!state.folders.length) await loadWorkspace();
   const assessment = await api.get(`/api/assessments/${id}`);
   state.active = assessment;
-  const categories = scopeCategories(assessment.scope);
-  state.category = Math.max(0, categories.findIndex(c => c.id === assessment.selected_category));
+  state.steps = buildSteps(assessment);
+  state.step = firstOpen();
+  state.category = Math.max(0, scopeCategories(assessment.scope).findIndex(c => c.id === state.steps[state.step].category?.id));
   const folder = state.folders.find(f => f.id === assessment.folder_id);
   const total = scopeQuestions(assessment.scope).length;
   view().innerHTML = `<div class="editor-head">
@@ -200,31 +220,20 @@ async function renderEditor(id) {
         <label class="sr-only" for="plan-status">Status</label><select id="plan-status" class="btn-sm">${Object.entries(PLAN_STATUS).map(([value, label]) =>
           `<option value="${value}"${assessment.plan_status === value ? ' selected' : ''}>${label}</option>`).join('')}</select>
         <button class="btn btn-sm btn-danger" id="delete-assessment" type="button">Delete</button></div></div>
-      <p class="muted small">${esc(scopeLabel(assessment.scope))} · ${total} questions · Created ${esc(formatDate(assessment.created_at))}</p>
+      <p class="muted small">${esc(scopeLabel(assessment.scope))} · ${total} questions in ${state.steps.length - 1} steps · Created ${esc(formatDate(assessment.created_at))}</p>
     </div>
     <div id="editor-alert"></div>
-    <div class="editor">
-      <div>
-        <div class="tabs" role="tablist" id="category-tabs"></div>
-        <div id="questions"></div>
-        <div class="spread" id="category-nav"></div>
-        <div class="card question-group"><div class="group-title"><h3><label for="notes">Planning notes</label></h3><span>Optional</span></div>
-          <div class="card-body"><textarea id="notes" maxlength="20000" placeholder="Decisions, open questions, or links for this website.">${esc(assessment.notes)}</textarea></div></div>
-      </div>
-      <aside class="rail">
-        <div class="card card-body"><div class="spread"><h3>Progress</h3><strong id="progress-percent"></strong></div>
-          <progress id="progress-bar" max="100" value="0"></progress>
-          <ul class="cat-progress" id="category-progress"></ul>
-          <button class="btn btn-primary btn-block" id="generate" type="button">Generate advisory</button>
-          <p class="hint" id="generate-hint"></p></div>
-        <div class="card card-body"><h3>Saved advisories</h3><ul class="history" id="history"></ul></div>
-      </aside>
+    <div class="wizard">
+      <details class="card step-tree" id="step-tree"${window.innerWidth > 900 ? ' open' : ''}>
+        <summary><span>Steps</span><strong id="progress-percent"></strong></summary>
+        <progress id="progress-bar" max="100" value="0"></progress>
+        <ol class="tree" id="tree"></ol>
+      </details>
+      <section class="card step-card" id="step" aria-live="polite"></section>
     </div>`;
 
   $('#title').addEventListener('input', event => { assessment.title = event.target.value; markDirty(); });
   $('#plan-status').addEventListener('change', event => { assessment.plan_status = event.target.value; markDirty(); });
-  $('#notes').addEventListener('input', event => { assessment.notes = event.target.value; markDirty(); });
-  $('#generate').addEventListener('click', generate);
   $('#delete-assessment').addEventListener('click', async () => {
     if (!await confirmDialog('Delete assessment?', `This permanently deletes "${assessment.title}" and its saved advisories.`)) return;
     try {
@@ -235,71 +244,117 @@ async function renderEditor(id) {
       location.hash = `#/f/${assessment.folder_id}`;
     } catch (error) { toast(error.message, true); }
   });
-  $('#category-tabs').addEventListener('click', event => {
-    const tab = event.target.closest('[data-category]');
-    if (tab) selectCategory(Number(tab.dataset.category));
+  $('#tree').addEventListener('click', event => {
+    const node = event.target.closest('[data-step]');
+    if (node && !node.disabled) goToStep(Number(node.dataset.step));
   });
-  $('#questions').addEventListener('change', event => {
+  $('#step').addEventListener('change', event => {
     if (event.target.type !== 'radio') return;
     assessment.answers[event.target.name] = event.target.value;
+    event.target.closest('.question')?.classList.add('answered');
     markDirty();
     updateProgress();
   });
-  renderCategory();
-  renderHistory();
+  renderStep();
 }
 
-function selectCategory(index) {
-  state.category = index;
-  markDirty();
-  renderCategory();
-  $('#category-tabs').scrollIntoView({ block: 'start', behavior: 'smooth' });
+function goToStep(index) {
+  const before = state.steps[state.step].category?.id;
+  state.step = index;
+  const step = state.steps[index];
+  if (step.category && step.category.id !== before) state.category = scopeCategories(state.active.scope).findIndex(c => c.id === step.category.id);
+  if (step.category && step.category.id !== before) markDirty();
+  renderStep();
+  const top = $('#step').getBoundingClientRect().top + window.scrollY - 90;
+  if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+  if (window.innerWidth <= 900) $('#step-tree').open = false;
 }
 
-function renderCategory() {
-  const assessment = state.active;
-  const categories = scopeCategories(assessment.scope);
-  const category = categories[state.category];
-  const questions = scopeQuestions(assessment.scope).filter(q => q.category === category.id);
-  $('#category-tabs').innerHTML = categories.map((c, index) =>
-    `<button type="button" role="tab" data-category="${index}" aria-selected="${index === state.category}">${esc(c.name)}<span class="count" data-count="${esc(c.id)}"></span></button>`).join('');
-  const groups = [['Website requirements', questions.filter(q => q.kind === 'requirement')],
-    ...state.kb.dimensions.map(d => [d, questions.filter(q => q.kind === 'control' && q.dimension === d)])].filter(([, list]) => list.length);
-  $('#questions').innerHTML = `<p class="muted small">${esc(category.subtitle || '')}</p>` + groups.map(([title, list]) =>
-    `<section class="card question-group"><div class="group-title"><h3>${esc(title)}</h3><span data-group>${list.length} questions</span></div>${list.map(q =>
-      `<fieldset class="question"><legend class="sr-only">${esc(q.text)}</legend><p>${esc(q.text)}</p><p class="help">${esc(q.help)}</p>
-        <div class="segmented">${ANSWERS.map(([value, label]) =>
-          `<label><input type="radio" name="${esc(q.id)}" value="${value}"${assessment.answers[q.id] === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`).join('')}</section>`).join('');
-  const last = state.category === categories.length - 1;
-  $('#category-nav').innerHTML = `<button class="btn" type="button" id="previous"${state.category === 0 ? ' disabled' : ''}>&larr; Previous</button>
-    ${last ? '' : `<button class="btn btn-primary" type="button" id="next">Next: ${esc(categories[state.category + 1].name)} &rarr;</button>`}`;
-  $('#previous').addEventListener('click', () => selectCategory(state.category - 1));
-  $('#next')?.addEventListener('click', () => selectCategory(state.category + 1));
+function questionHtml(q) {
+  const value = state.active.answers[q.id];
+  return `<fieldset class="question${value ? ' answered' : ''}"><legend class="sr-only">${esc(q.text)}</legend><p>${esc(q.text)}</p><p class="help">${esc(q.help)}</p>
+    <div class="segmented">${ANSWERS.map(([option, label]) =>
+      `<label><input type="radio" name="${esc(q.id)}" value="${option}"${value === option ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`;
+}
+
+function renderStep() {
+  const step = state.steps[state.step];
+  const count = state.steps.length;
+  if (step.review) { renderReview(); updateProgress(); return; }
+  const body = step.kind === 'control'
+    ? state.kb.dimensions.map(d => [d, step.questions.filter(q => q.dimension === d)]).filter(([, list]) => list.length)
+      .map(([dimension, list]) => `<div class="dimension"><span class="dimension-label">${esc(dimension)}</span>${list.map(questionHtml).join('')}</div>`).join('')
+    : step.questions.map(questionHtml).join('');
+  $('#step').innerHTML = `<header class="step-head">
+      <span class="eyebrow">// step ${state.step + 1} of ${count} · ${esc(step.category.name)}</span>
+      <h2>${esc(step.title)}</h2><p>${esc(step.lead)}</p>${step.category.subtitle ? `<p class="step-covers">Covers <span>${esc(step.category.subtitle)}</span></p>` : ''}</header>
+    <div class="step-body">${body}</div>
+    <footer class="step-nav" id="step-nav"></footer>`;
   updateProgress();
+}
+
+function renderStepNav() {
+  const nav = $('#step-nav');
+  if (!nav) return;
+  const step = state.steps[state.step];
+  const next = state.steps[state.step + 1];
+  const left = step.questions.filter(q => !state.active.answers[q.id]).length;
+  nav.innerHTML = `<button class="btn" type="button" id="previous"${state.step === 0 ? ' disabled' : ''}>&larr; Back</button>
+    <span class="hint">${left ? `${left} question${left === 1 ? '' : 's'} left in this step. Pick "Not sure" if you don't know yet.` : 'Step complete.'}</span>
+    <button class="btn btn-primary" type="button" id="next"${left ? ' disabled' : ''}>${next.review ? 'Review and generate' : `Next: ${esc(next.category.name)} · ${esc(next.title)}`} &rarr;</button>`;
+  $('#previous').addEventListener('click', () => goToStep(state.step - 1));
+  $('#next').addEventListener('click', () => goToStep(state.step + 1));
+}
+
+function renderReview() {
+  const assessment = state.active;
+  const questions = scopeQuestions(assessment.scope);
+  const tally = value => questions.filter(q => assessment.answers[q.id] === value).length;
+  const complete = questions.every(q => assessment.answers[q.id]);
+  const reports = assessment.reports || [];
+  $('#step').innerHTML = `<header class="step-head">
+      <span class="eyebrow">// step ${state.steps.length} of ${state.steps.length} · final</span>
+      <h2>Review and generate</h2><p>Check your answers, add any notes, then generate the advisory. Each advisory is saved as a snapshot, so you can change answers and generate again later.</p></header>
+    <div class="step-body">
+      <div class="review-tally">${ANSWERS.map(([value, label]) => `<div><strong>${tally(value)}</strong><span>${label}</span></div>`).join('')}</div>
+      <ul class="review-list">${scopeCategories(assessment.scope).map(c => {
+        const index = state.steps.findIndex(s => s.category?.id === c.id);
+        const list = questions.filter(q => q.category === c.id);
+        const unsure = list.filter(q => assessment.answers[q.id] === 'not_sure').length;
+        return `<li><span class="grow"><strong>${esc(c.name)}</strong><small>${list.length} answered${unsure ? ` · ${unsure} not sure` : ''}</small></span><button class="btn btn-sm" type="button" data-jump="${index}">Edit</button></li>`;
+      }).join('')}</ul>
+      <div class="field"><label for="notes">Planning notes <span class="hint">Optional</span></label>
+        <textarea id="notes" maxlength="20000" placeholder="Decisions, open questions, or links for this website.">${esc(assessment.notes)}</textarea></div>
+    </div>
+    <footer class="step-nav">
+      <button class="btn" type="button" id="previous">&larr; Back</button>
+      <span class="hint" id="generate-hint">${complete ? 'Ready to generate.' : 'Some questions are still unanswered.'}</span>
+      <button class="btn btn-primary btn-lg" id="generate" type="button"${complete ? '' : ' disabled'}>Generate advisory</button>
+    </footer>
+    ${reports.length ? `<div class="history-block"><h3>Saved advisories</h3><ul class="history">${reports.map((r, index) =>
+      `<li><a href="#/r/${esc(r.id)}">Advisory ${reports.length - index}</a><span class="hint">${esc(formatDate(r.created_at, true))}</span></li>`).join('')}</ul></div>` : ''}`;
+  $('#previous').addEventListener('click', () => goToStep(state.step - 1));
+  $('#generate').addEventListener('click', generate);
+  $('#notes').addEventListener('input', event => { assessment.notes = event.target.value; markDirty(); });
+  $$('[data-jump]').forEach(button => button.addEventListener('click', () => goToStep(Number(button.dataset.jump))));
 }
 
 function updateProgress() {
   const assessment = state.active;
   const p = progressOf(assessment);
-  $('#progress-percent').textContent = p.percent + '%';
+  $('#progress-percent').textContent = `${p.answered}/${p.total}`;
   $('#progress-bar').value = p.percent;
-  $('#category-progress').innerHTML = scopeCategories(assessment.scope).map(c => {
-    const list = scopeQuestions(assessment.scope).filter(q => q.category === c.id);
-    const done = list.filter(q => assessment.answers[q.id]).length;
-    const counter = $(`[data-count="${c.id}"]`);
-    if (counter) counter.textContent = `${done}/${list.length}`;
-    return `<li class="${done === list.length ? 'done' : ''}"><span>${esc(c.name)}</span><span>${done}/${list.length}</span></li>`;
-  }).join('');
-  const complete = p.answered === p.total;
-  $('#generate').disabled = !complete;
-  $('#generate-hint').textContent = complete ? 'Ready. Each advisory is saved as a snapshot.' : `Answer all ${p.total} questions to generate. Choose "Not sure" if you don't know yet.`;
-}
-
-function renderHistory() {
-  const reports = state.active.reports || [];
-  $('#history').innerHTML = reports.length ? reports.map((r, index) =>
-    `<li><a href="#/r/${esc(r.id)}">Advisory ${reports.length - index}</a><div class="hint">${esc(formatDate(r.created_at, true))}</div></li>`).join('')
-    : '<li class="hint">None yet. Generate one when the checklist is complete.</li>';
+  const icon = (index, step) => index === state.step ? 'current' : !step.review && stepDone(step) ? 'done' : reachable(index) ? 'open' : 'locked';
+  const node = (index, step, label) => `<button type="button" class="tree-step ${icon(index, step)}" data-step="${index}"${reachable(index) ? '' : ' disabled'}${index === state.step ? ' aria-current="step"' : ''}>
+    <span class="dot" aria-hidden="true"></span><span class="grow">${esc(label)}</span>${step.review ? '' : `<span class="n">${step.questions.filter(q => assessment.answers[q.id]).length}/${step.questions.length}</span>`}</button>`;
+  $('#tree').innerHTML = scopeCategories(assessment.scope).map(c => {
+    const indexes = state.steps.map((s, i) => [s, i]).filter(([s]) => s.category?.id === c.id);
+    const done = indexes.every(([s]) => stepDone(s));
+    const active = indexes.some(([, i]) => i === state.step);
+    return `<li class="tree-cat${done ? ' done' : ''}${active ? ' active' : ''}"><span class="tree-label">${esc(c.name)}</span>
+      <ol>${indexes.map(([s, i]) => `<li>${node(i, s, s.title)}</li>`).join('')}</ol></li>`;
+  }).join('') + `<li class="tree-cat tree-final">${node(state.steps.length - 1, state.steps[state.steps.length - 1], 'Review and generate')}</li>`;
+  renderStepNav();
 }
 
 async function generate() {
