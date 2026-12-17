@@ -132,6 +132,9 @@ async function initHeader() {
   const user = await currentUser();
   renderHeader(user);
   renderFooter();
+  // Pages can mark content for visitors (data-guest) or signed-in users (data-member).
+  $$('[data-guest]').forEach(el => { el.hidden = Boolean(user); });
+  $$('[data-member]').forEach(el => { el.hidden = !user; });
   return user;
 }
 

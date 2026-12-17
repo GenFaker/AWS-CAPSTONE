@@ -374,8 +374,47 @@ async function generate() {
   }
 }
 
-/* Advisory report --------------------------------------------------------------- */
-async function renderReport(id) {
+/* Action plan: the advisory as a numbered tree of what to do, phase by phase. */
+const riskAnchor = (service, risk) => `risk-${service.service_id}-${service.risks.indexOf(risk)}`;
+function actionPlan(report) {
+  const rank = { high: 0, medium: 1, low: 2 };
+  const branches = status => report.recommendations
+    .map(service => ({ service, risks: service.risks.filter(r => r.status === status).sort((a, b) => rank[a.severity] - rank[b.severity]) }))
+    .filter(branch => branch.risks.length);
+  const phases = [
+    { tone: 'red', title: 'Close the control gaps', lead: 'These protections are missing from your plan. Fix them before launch, highest priority first.', open: true, branches: branches('gap') },
+    { tone: 'amber', title: 'Settle the open questions', lead: 'You answered "Not sure" here. Decide each one, then update your answers.', open: true, branches: branches('unresolved') },
+    { tone: 'teal', title: 'Build and verify planned controls', lead: 'You said you will do these. Check each one is really switched on in AWS.', open: false, branches: branches('planned') },
+  ];
+  let number = 0;
+  const phaseHtml = phase => {
+    const total = phase.branches.reduce((sum, b) => sum + b.risks.length, 0);
+    if (!total) return '';
+    number++;
+    return `<li class="phase tone-${phase.tone}">
+      <div class="phase-node"><span class="phase-num">${number}</span><div class="grow"><h3>${esc(phase.title)}</h3><p>${esc(phase.lead)}</p></div>
+        <span class="phase-count">${total} ${total === 1 ? 'task' : 'tasks'}</span></div>
+      <ul class="branches">${phase.branches.map(({ service, risks }) => `<li><details class="branch"${phase.open ? ' open' : ''}>
+        <summary><span class="svc">${esc(service.name)}</span><span class="n">${risks.length}</span></summary>
+        <ul class="leaves">${risks.map(risk => `<li><button type="button" class="leaf" data-risk="${riskAnchor(service, risk)}">
+          <span class="sev sev-${esc(risk.severity)}" title="${esc(risk.severity)} priority"></span>
+          <span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small></span><span class="go" aria-hidden="true">&rarr;</span></button></li>`).join('')}</ul>
+      </details></li>`).join('')}</ul></li>`;
+  };
+  const body = phases.map(phaseHtml).join('');
+  const clean = !report.recommendations.some(s => s.risks.some(r => r.status === 'gap' || r.status === 'unresolved'));
+  return `<section class="card plan">
+    <div class="plan-head"><span class="eyebrow">// your action plan</span><h2>What to do next</h2>
+      <p>Work down the tree from step 1. Click any task to see the full explanation and the AWS guide.</p>
+      <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div></div>
+    <ol class="plan-tree">${body}
+      <li class="phase tone-launch"><div class="phase-node"><span class="phase-num">${number + 1}</span><div class="grow"><h3>${clean ? 'Launch' : 'Re-check, then launch'}</h3>
+        <p>${clean ? 'No gaps or open questions remain in your stated plan. Confirm the planned controls in AWS, then go live.' : 'Update your answers as you finish each task, generate a new advisory, and launch once it shows no gaps or open questions.'}</p></div>
+        <span class="phase-flag" aria-hidden="true">&#9873;</span></div></li>
+    </ol></section>`;
+}
+
+/* Advisory report --------------------------------------------------------------- */async function renderReport(id) {
   const { report, assessment_id: assessmentId } = await api.get(`/api/reports/${id}`);
   const risks = report.recommendations.flatMap(s => s.risks);
   const count = status => risks.filter(r => r.status === status).length;
@@ -390,7 +429,7 @@ async function renderReport(id) {
         <p>${esc(service.reason)}</p></div></div>
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
-        return `<details class="risk"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
+        return `<details class="risk" id="${riskAnchor(service, risk)}"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
           <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc(risk.severity)} priority</span></summary>
           <div class="risk-body"><p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>
           <div class="links"><a href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">AWS documentation &nearr;</a>${risk.frameworks.map(f =>
@@ -412,11 +451,21 @@ async function renderReport(id) {
     <div class="stack">
       ${concerns.length ? `<div class="alert alert-warn"><strong>Clarify these requirements</strong><ul class="plain-list">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
+      ${report.recommendations.length ? actionPlan(report) + '<h2 class="details-title">Details by service</h2>' : ''}
       ${services || '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
+  $$('.leaf').forEach(leaf => leaf.addEventListener('click', () => {
+    const target = document.getElementById(leaf.dataset.risk);
+    if (!target) return;
+    target.open = true;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('flash');
+    void target.offsetWidth;
+    target.classList.add('flash');
+  }));
 }
 
 async function exportReport(id, format) {

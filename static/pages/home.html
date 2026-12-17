@@ -18,7 +18,8 @@
         <h1>Ship your website on AWS with the <em>gaps already closed</em>.</h1>
         <p>Pick a hosting approach, answer a short checklist about the services you plan to use, and get an advisory that ranks every control gap and links the official AWS fix.</p>
         <div class="row wrap hero-actions">
-          <a class="btn btn-primary btn-lg" href="/signup">Start an assessment</a>
+          <a class="btn btn-primary btn-lg" href="/signup" data-guest>Start an assessment</a>
+          <a class="btn btn-primary btn-lg" href="/app" data-member hidden>Open my assessments</a>
           <a class="btn btn-ghost btn-lg" href="#hosting">Explore hosting options</a>
         </div>
         <ul class="hero-facts">
@@ -97,10 +98,15 @@
         </ol>
       </section>
 
-      <section class="cta">
+      <section class="cta" data-guest>
         <div><h2>Review your launch plan before you deploy.</h2><p>Free account. No AWS credentials needed.</p></div>
         <a class="btn btn-primary btn-lg" href="/signup">Create an account</a>
       </section>
+      <section class="cta" data-member hidden>
+        <div><h2>Pick up where you left off.</h2><p>Your folders, assessments and saved advisories are waiting.</p></div>
+        <a class="btn btn-primary btn-lg" href="/app">Open my assessments</a>
+      </section>
+
     </div>
   </main>
 </body>
