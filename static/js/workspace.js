@@ -569,11 +569,22 @@ function initPlan() {
   const plan = $('#plan');
   if (!plan) return;
   const graphs = $$('[data-graph]', plan);
-  const redraw = () => graphs.forEach(drawEdges);
+  // A redraw rebuilds the lines, so re-light whatever the pointer is still resting on.
+  const redraw = () => graphs.forEach(graph => {
+    drawEdges(graph);
+    const hovered = graph.querySelector('.gsvc:hover, .gtask:hover');
+    if (hovered) highlight(graph, hovered);
+  });
   requestAnimationFrame(redraw);
   new ResizeObserver(redraw).observe($('.guide', plan));
   graphs.forEach(graph => {
-    graph.addEventListener('mouseover', event => highlight(graph, event.target.closest('.gsvc, .gtask')));
+    // Crossing the empty gap between a service and its tasks must not switch the branch off,
+    // or it would replay its flow on arrival and feel delayed. Only another node or leaving
+    // the step changes what is lit.
+    graph.addEventListener('mouseover', event => {
+      const node = event.target.closest('.gsvc, .gtask');
+      if (node) highlight(graph, node);
+    });
     graph.addEventListener('mouseleave', () => highlight(graph, null));
   });
   plan.addEventListener('click', event => {
