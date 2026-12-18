@@ -482,18 +482,29 @@ function drawEdges(graph) {
   svg.setAttribute('width', box.width);
   svg.setAttribute('height', box.height);
   svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+  const mid = el => { const r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2 - box.top) + .5; };
+  // Where the trunk leaves the step card. If a service sits roughly level with the card,
+  // leave at that service's height so their link is one straight line with no kink.
+  const exits = new Map();
+  graph.querySelectorAll('.groot').forEach(root => {
+    const r = root.getBoundingClientRect();
+    const centre = mid(root);
+    const level = [...graph.querySelectorAll(`[data-from="${root.id}"]`)].map(mid)
+      .sort((p, q) => Math.abs(p - centre) - Math.abs(q - centre))[0];
+    exits.set(root.id, level !== undefined && Math.abs(level - centre) <= Math.min(28, r.height / 2 - 10) ? level : centre);
+  });
   graph.querySelectorAll('[data-from]').forEach(target => {
     const source = graph.querySelector(`#${CSS.escape(target.dataset.from)}`);
     if (!source) return;
     const a = source.getBoundingClientRect();
     const b = target.getBoundingClientRect();
-    const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
-    const x2 = b.left - box.left, y2 = b.top + b.height / 2 - box.top;
+    const x1 = Math.round(a.right - box.left), y1 = exits.get(source.id) ?? mid(source);
+    const x2 = Math.round(b.left - box.left), y2 = mid(target);
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     if (source.classList.contains('groot')) {
       // Step to services: one shared trunk with a rounded elbow into each service,
       // so many services read as a tidy bus instead of a bundle of crossing curves.
-      const tx = x1 + Math.min(28, (x2 - x1) / 2);
+      const tx = Math.round(x1 + Math.min(28, (x2 - x1) / 2)) + .5;
       const dy = y2 - y1, r = Math.min(12, Math.abs(dy) / 2, (x2 - tx) / 2);
       path.setAttribute('d', Math.abs(dy) < 1 ? `M${x1} ${y1} H${x2}`
         : `M${x1} ${y1} H${tx} V${y2 - Math.sign(dy) * r} Q${tx} ${y2} ${tx + r} ${y2} H${x2}`);
