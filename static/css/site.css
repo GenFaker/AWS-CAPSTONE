@@ -386,6 +386,16 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .plan-head p { color: var(--ink-muted); margin-top: 6px; font-size: 14px; max-width: 680px; }
 .plan-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font: 500 11.5px var(--mono); color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
 .plan-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.plan-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.plan-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(148, 178, 214, .28); background: rgba(255, 255, 255, .05); color: var(--ink-text); font: 600 13px/1 var(--font); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.plan-btn:hover { background: rgba(255, 255, 255, .1); border-color: rgba(148, 178, 214, .5); }
+.plan-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.plan-skip { border-color: rgba(45, 212, 191, .45); color: var(--teal); }
+.plan-btn .chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.plan.collapsed .plan-btn .chev { transform: translateY(1px) rotate(-135deg); }
+.plan.collapsed .guide, .plan.collapsed .plan-legend, .plan.collapsed .plan-foot { display: none; }
+.details-title { scroll-margin-top: 96px; }
+.details-title:focus { outline: none; }
 .sev { display: inline-block; width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--faint); }
 .sev-high { background: #e5484d; }
 .sev-medium { background: #f0a020; }

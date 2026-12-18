@@ -462,8 +462,12 @@ function actionPlan(report) {
   return `<section class="card plan" id="plan">
     <div class="plan-head"><span class="eyebrow">// your step guide</span><h2>What to do next</h2>
       <p>${stages.length ? 'Follow the steps in order. Each step branches to the AWS services involved and then to the tasks. Click a task to open its full explanation and AWS guide.' : 'No gaps, open questions or planned controls to follow up. Your stated plan is clear.'}</p>
-      <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div></div>
-    <div class="guide">${stages.map((stage, index) => stepGraph(stage, index + 1)).join('')}</div>
+      <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div>
+      ${stages.length ? `<div class="plan-tools">
+        <button type="button" class="plan-btn" data-plan-toggle aria-controls="plan-guide" aria-expanded="true"><span class="chev" aria-hidden="true"></span><span data-label>Hide the steps</span></button>
+        <button type="button" class="plan-btn plan-skip" data-plan-skip>Go to details by service <span aria-hidden="true">&darr;</span></button>
+      </div>` : ''}</div>
+    <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1)).join('')}</div>
     <p class="plan-foot">This advisory is final. For a separate change, start a new assessment.</p>
   </section>`;
 }
@@ -569,6 +573,28 @@ function initPlan() {
   const plan = $('#plan');
   if (!plan) return;
   const graphs = $$('[data-graph]', plan);
+  // Readers who want the per-service details can fold the step guide away; the choice is remembered.
+  const toggle = $('[data-plan-toggle]', plan);
+  const setCollapsed = collapsed => {
+    plan.classList.toggle('collapsed', collapsed);
+    if (!toggle) return;
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    $('[data-label]', toggle).textContent = collapsed ? 'Show the steps' : 'Hide the steps';
+  };
+  if (toggle) {
+    setCollapsed(localStorage.getItem('plan-collapsed') === '1');
+    toggle.addEventListener('click', () => {
+      const collapsed = !plan.classList.contains('collapsed');
+      localStorage.setItem('plan-collapsed', collapsed ? '1' : '0');
+      setCollapsed(collapsed);
+      if (!collapsed) requestAnimationFrame(redraw);
+    });
+  }
+  $('[data-plan-skip]', plan)?.addEventListener('click', () => {
+    const details = document.getElementById('details');
+    details?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    details?.focus({ preventScroll: true });
+  });
   // A redraw rebuilds the lines, so re-light whatever the pointer is still resting on.
   const redraw = () => graphs.forEach(graph => {
     drawEdges(graph);
@@ -638,7 +664,7 @@ async function renderReport(id) {
     <div class="stack">
       ${concerns.length ? `<div class="alert alert-warn"><strong>Clarify these requirements</strong><ul class="plain-list">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? actionPlan(report) + '<h2 class="details-title">Details by service</h2>' : ''}
+      ${report.recommendations.length ? actionPlan(report) + '<h2 class="details-title" id="details" tabindex="-1">Details by service</h2>' : ''}
       ${services || '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
