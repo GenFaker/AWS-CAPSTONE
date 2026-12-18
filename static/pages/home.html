@@ -60,9 +60,9 @@
 
           <div class="arch" role="tabpanel" id="arch-static" aria-labelledby="tab-static">
             <ol class="flow" aria-label="Request path">
-              <li class="hop"><span class="hop-icon">&#9783;</span><strong>Browser</strong><small>Visitor</small></li>
-              <li class="hop"><span class="hop-icon">&#9729;</span><strong>CloudFront</strong><small>HTTPS edge</small></li>
-              <li class="hop"><span class="hop-icon">&#9635;</span><strong>Private S3</strong><small>Site files</small></li>
+              <li class="hop"><strong>Browser</strong><small>Visitor</small></li>
+              <li class="hop"><strong>CloudFront</strong><small>HTTPS edge</small></li>
+              <li class="hop"><strong>Private S3</strong><small>Site files</small></li>
             </ol>
             <ol class="arch-steps">
               <li>Upload built files to a private S3 bucket with Block Public Access on.</li>
@@ -73,10 +73,10 @@
 
           <div class="arch" role="tabpanel" id="arch-serverless" aria-labelledby="tab-serverless" hidden>
             <ol class="flow" aria-label="Request path">
-              <li class="hop"><span class="hop-icon">&#9783;</span><strong>Website</strong><small>CloudFront + S3</small></li>
-              <li class="hop"><span class="hop-icon">&#8644;</span><strong>API Gateway</strong><small>Authorizer</small></li>
-              <li class="hop"><span class="hop-icon">&#955;</span><strong>Lambda</strong><small>Your code</small></li>
-              <li class="hop"><span class="hop-icon">&#9636;</span><strong>DynamoDB</strong><small>App data</small></li>
+              <li class="hop"><strong>Website</strong><small>CloudFront + S3</small></li>
+              <li class="hop"><strong>API Gateway</strong><small>Authorizer</small></li>
+              <li class="hop"><strong>Lambda</strong><small>Your code</small></li>
+              <li class="hop"><strong>DynamoDB</strong><small>App data</small></li>
             </ol>
             <ol class="arch-steps">
               <li>Publish the frontend with CloudFront over a private S3 bucket.</li>
@@ -87,10 +87,10 @@
 
           <div class="arch" role="tabpanel" id="arch-server" aria-labelledby="tab-server" hidden>
             <ol class="flow" aria-label="Request path">
-              <li class="hop"><span class="hop-icon">&#9783;</span><strong>Browser</strong><small>Visitor</small></li>
-              <li class="hop"><span class="hop-icon">&#9878;</span><strong>Load Balancer</strong><small>HTTPS</small></li>
-              <li class="hop"><span class="hop-icon">&#9881;</span><strong>EC2</strong><small>Web server</small></li>
-              <li class="hop"><span class="hop-icon">&#9636;</span><strong>RDS</strong><small>Private subnet</small></li>
+              <li class="hop"><strong>Browser</strong><small>Visitor</small></li>
+              <li class="hop"><strong>Load Balancer</strong><small>HTTPS</small></li>
+              <li class="hop"><strong>EC2</strong><small>Web server</small></li>
+              <li class="hop"><strong>RDS</strong><small>Private subnet</small></li>
             </ol>
             <ol class="arch-steps">
               <li>Terminate HTTPS on an Application Load Balancer in front of EC2.</li>
