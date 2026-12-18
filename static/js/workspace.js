@@ -111,11 +111,21 @@ async function route() {
   window.scrollTo(0, 0);
 }
 
+/* Route line shown on every workspace page: folder → answer → review → advisory. */
+function assessmentRoute(current, { folderId, assessmentId, reportId } = {}, note = '') {
+  return routeBar([
+    { label: 'Pick a folder', href: folderId ? `#/f/${esc(folderId)}` : '#/' },
+    { label: 'Answer the steps', href: assessmentId ? `#/a/${esc(assessmentId)}` : '' },
+    { label: 'Review and generate' },
+    { label: 'Read the advisory', href: reportId ? `#/r/${esc(reportId)}` : '' },
+  ], current, note);
+}
+
 /* Folders and assessment list ------------------------------------------------------ */
 async function renderFolders(folderId) {
   await loadWorkspace();
   const folder = state.folders.find(f => f.id === folderId) || state.folders[0];
-  const head = `<div class="page-head"><div><h1>Assessments</h1><p>Plan each website's AWS setup and keep its advisories in one place.</p></div>
+  const head = assessmentRoute(0) + `<div class="page-head"><div><h1>Assessments</h1><p>Plan each website's AWS setup and keep its advisories in one place.</p></div>
     <button class="btn" id="new-folder" type="button">New folder</button></div>`;
   if (!folder) {
     view().innerHTML = head + `<div class="card empty"><h3>Create your first folder</h3><p>Folders keep related website plans together, for example one per client or project.</p>
@@ -215,7 +225,7 @@ async function renderEditor(id) {
   state.category = Math.max(0, scopeCategories(assessment.scope).findIndex(c => c.id === state.steps[state.step].category?.id));
   const folder = state.folders.find(f => f.id === assessment.folder_id);
   const total = scopeQuestions(assessment.scope).length;
-  view().innerHTML = `<div class="editor-head">
+  view().innerHTML = assessmentRoute(1, { folderId: assessment.folder_id }) + `<div class="editor-head">
       <a href="#/f/${esc(assessment.folder_id)}">&larr; ${esc(folder?.name || 'Assessments')}</a>
       <div class="spread"><div class="grow"><label class="sr-only" for="title">Assessment name</label><input id="title" class="title-input" type="text" maxlength="100" value="${esc(assessment.title)}"></div>
         <div class="row wrap"><span id="save-state" class="save-state">All changes saved</span>
@@ -282,6 +292,7 @@ function questionHtml(q) {
 function renderStep() {
   const step = state.steps[state.step];
   const count = state.steps.length;
+  $('#route').outerHTML = assessmentRoute(step.review ? 2 : 1, { folderId: state.active.folder_id }, step.review ? 'Last stop before your advisory' : `Step ${state.step + 1} of ${count}`);
   if (step.review) { renderReview(); updateProgress(); return; }
   const body = step.kind === 'control'
     ? state.kb.dimensions.map(d => [d, step.questions.filter(q => q.dimension === d)]).filter(([, list]) => list.length)
@@ -363,7 +374,7 @@ function renderFinished(assessment) {
   const folder = state.folders.find(f => f.id === assessment.folder_id);
   const questions = scopeQuestions(assessment.scope);
   const label = Object.fromEntries(ANSWERS);
-  view().innerHTML = `<div class="editor-head">
+  view().innerHTML = assessmentRoute(3, { folderId: assessment.folder_id, reportId: report.id }, 'Finished') + `<div class="editor-head">
       <a href="#/f/${esc(assessment.folder_id)}">&larr; ${esc(folder?.name || 'Assessments')}</a>
       <div class="spread"><div class="row wrap"><h1>${esc(assessment.title)}</h1><span class="badge badge-green">Finished</span></div>
         <button class="btn btn-sm btn-danger" id="delete-assessment" type="button">Delete</button></div>
@@ -552,7 +563,7 @@ async function renderReport(id) {
       ${report.ai_explanations?.[service.service_id] ? `<div class="note"><strong>${remote ? 'AI explanation (not reviewed by an expert)' : 'Explanation'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}
     </section>`).join('');
 
-  view().innerHTML = `<a href="#/a/${esc(assessmentId)}">&larr; Back to assessment</a>
+  view().innerHTML = assessmentRoute(3, { assessmentId }, 'Your advisory') + `<a href="#/a/${esc(assessmentId)}">&larr; Back to assessment</a>
     <div class="page-head"><div><h1>${esc(report.title)}</h1><p>Advisory from ${esc(formatDate(report.created_at, true))} · ${esc(scopeLabel(report.scope))}</p></div>
       <div class="row"><button class="btn" type="button" data-export="md">Export Markdown</button><button class="btn" type="button" data-export="txt">Export text</button></div></div>
     <p>${esc(report.summary)}</p>

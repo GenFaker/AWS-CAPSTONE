@@ -8,6 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/site.css">
   <script src="/static/js/core.js" defer></script>
+  <script src="/static/js/home.js" defer></script>
 </head>
 <body class="home" data-auto-header>
   <header class="topbar" id="site-header"></header>
@@ -30,83 +31,96 @@
       </div>
       <figure class="console" aria-label="Example advisory output">
         <div class="console-bar"><i></i><i></i><i></i><span>advisory · example output</span></div>
-        <pre><span class="c-dim">$</span> advisory run <span class="c-dim">--scope</span> full-site
-<span class="c-dim">  scanning stated plan · 25 controls</span>
-
-<span class="c-red">  ✗ GAP   </span> API Gateway authorizer      <span class="c-dim">high</span>
-<span class="c-amb">  ? OPEN  </span> RDS public access           <span class="c-dim">high</span>
-<span class="c-grn">  ✓ PLAN  </span> S3 Block Public Access      <span class="c-dim">high</span>
-<span class="c-grn">  ✓ PLAN  </span> CloudFront HTTPS only       <span class="c-dim">med</span>
-<span class="c-grn">  ✓ PLAN  </span> Lambda least privilege      <span class="c-dim">med</span>
-
-<span class="c-dim">  1 gap · 1 to clarify · report saved</span><span class="cursor"></span></pre>
+        <pre><span class="ln"><span class="c-dim">$</span> advisory run <span class="c-dim">--scope</span> full-site</span>
+<span class="ln"><span class="c-dim">  scanning stated plan · 25 controls</span></span>
+<span class="ln"> </span>
+<span class="ln"><span class="c-red">  ✗ GAP   </span> API Gateway authorizer      <span class="c-dim">high</span></span>
+<span class="ln"><span class="c-amb">  ? OPEN  </span> RDS public access           <span class="c-dim">high</span></span>
+<span class="ln"><span class="c-grn">  ✓ PLAN  </span> S3 Block Public Access      <span class="c-dim">high</span></span>
+<span class="ln"><span class="c-grn">  ✓ PLAN  </span> CloudFront HTTPS only       <span class="c-dim">med</span></span>
+<span class="ln"><span class="c-grn">  ✓ PLAN  </span> Lambda least privilege      <span class="c-dim">med</span></span>
+<span class="ln"> </span>
+<span class="ln"><span class="c-dim">  1 gap · 1 to clarify · report saved</span><span class="cursor"></span></span></pre>
       </figure>
     </div>
   </section>
 
   <main>
     <div class="container">
-      <section class="section" id="hosting">
+      <section class="section reveal" id="hosting">
         <span class="eyebrow">// 01 · architecture</span>
         <h2>Choose how to host</h2>
-        <p class="section-lead">Three common ways to run a website on AWS, with the first secure steps for each.</p>
-        <div class="grid-3">
-          <article class="card option">
-            <span class="option-tag">static</span>
-            <h3>Static site</h3>
-            <p class="muted small">Portfolio, landing page, or documentation.</p>
-            <div class="path"><span>Browser</span><span>CloudFront</span><span>Private S3</span></div>
-            <ul>
+        <p class="section-lead">Pick a shape for your site. Watch a request travel through it, then see the first secure steps.</p>
+        <div class="explorer card">
+          <div class="explorer-tabs" role="tablist" aria-label="Hosting approaches">
+            <button type="button" role="tab" id="tab-static" aria-controls="arch-static" aria-selected="true"><span class="tab-tag">static</span><strong>Static site</strong><small>Portfolio, landing page or docs</small></button>
+            <button type="button" role="tab" id="tab-serverless" aria-controls="arch-serverless" aria-selected="false"><span class="tab-tag">serverless</span><strong>Serverless web app</strong><small>Forms, accounts or app data</small></button>
+            <button type="button" role="tab" id="tab-server" aria-controls="arch-server" aria-selected="false"><span class="tab-tag">server</span><strong>Site with a web server</strong><small>Custom runtime or persistent backend</small></button>
+          </div>
+
+          <div class="arch" role="tabpanel" id="arch-static" aria-labelledby="tab-static">
+            <ol class="flow" aria-label="Request path">
+              <li class="hop"><span class="hop-icon">&#9783;</span><strong>Browser</strong><small>Visitor</small></li>
+              <li class="hop"><span class="hop-icon">&#9729;</span><strong>CloudFront</strong><small>HTTPS edge</small></li>
+              <li class="hop"><span class="hop-icon">&#9635;</span><strong>Private S3</strong><small>Site files</small></li>
+            </ol>
+            <ol class="arch-steps">
               <li>Upload built files to a private S3 bucket with Block Public Access on.</li>
-              <li>Serve them through CloudFront over HTTPS with Origin Access Control. <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/getting-started-secure-static-website-cloudformation-template.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
-              <li>For a custom domain, request the ACM certificate in US East (N. Virginia). <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/getting-started-cloudfront-overview.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
-            </ul>
-          </article>
-          <article class="card option">
-            <span class="option-tag">serverless</span>
-            <h3>Serverless web app</h3>
-            <p class="muted small">Forms, user accounts, or app data.</p>
-            <div class="path"><span>Website</span><span>API Gateway</span><span>Lambda</span><span>DynamoDB</span></div>
-            <ul>
+              <li>Serve them through CloudFront over HTTPS with Origin Access Control. <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/getting-started-secure-static-website-cloudformation-template.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></li>
+              <li>For a custom domain, request the ACM certificate in US East (N. Virginia). <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/getting-started-cloudfront-overview.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></li>
+            </ol>
+          </div>
+
+          <div class="arch" role="tabpanel" id="arch-serverless" aria-labelledby="tab-serverless" hidden>
+            <ol class="flow" aria-label="Request path">
+              <li class="hop"><span class="hop-icon">&#9783;</span><strong>Website</strong><small>CloudFront + S3</small></li>
+              <li class="hop"><span class="hop-icon">&#8644;</span><strong>API Gateway</strong><small>Authorizer</small></li>
+              <li class="hop"><span class="hop-icon">&#955;</span><strong>Lambda</strong><small>Your code</small></li>
+              <li class="hop"><span class="hop-icon">&#9636;</span><strong>DynamoDB</strong><small>App data</small></li>
+            </ol>
+            <ol class="arch-steps">
               <li>Publish the frontend with CloudFront over a private S3 bucket.</li>
-              <li>Put an authorizer on routes that need sign-in and scope each function's permissions. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
-              <li>Turn on API access logs and keep credentials out of them. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
-            </ul>
-          </article>
-          <article class="card option">
-            <span class="option-tag">server</span>
-            <h3>Site with a web server</h3>
-            <p class="muted small">Custom runtime or a persistent backend.</p>
-            <div class="path"><span>Browser</span><span>Load Balancer</span><span>EC2</span><span>RDS</span></div>
-            <ul>
+              <li>Put an authorizer on routes that need sign-in and scope each function's permissions. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></li>
+              <li>Turn on API access logs and keep credentials out of them. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></li>
+            </ol>
+          </div>
+
+          <div class="arch" role="tabpanel" id="arch-server" aria-labelledby="tab-server" hidden>
+            <ol class="flow" aria-label="Request path">
+              <li class="hop"><span class="hop-icon">&#9783;</span><strong>Browser</strong><small>Visitor</small></li>
+              <li class="hop"><span class="hop-icon">&#9878;</span><strong>Load Balancer</strong><small>HTTPS</small></li>
+              <li class="hop"><span class="hop-icon">&#9881;</span><strong>EC2</strong><small>Web server</small></li>
+              <li class="hop"><span class="hop-icon">&#9636;</span><strong>RDS</strong><small>Private subnet</small></li>
+            </ol>
+            <ol class="arch-steps">
               <li>Terminate HTTPS on an Application Load Balancer in front of EC2.</li>
-              <li>Allow app traffic only from the load balancer's security group. <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
-              <li>Keep RDS in private subnets with public access off. <a href="https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/security-public-private.html" target="_blank" rel="noopener noreferrer">AWS guide</a></li>
-            </ul>
-          </article>
+              <li>Allow app traffic only from the load balancer's security group. <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></li>
+              <li>Keep RDS in private subnets with public access off. <a href="https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/security-public-private.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></li>
+            </ol>
+          </div>
         </div>
       </section>
 
-      <section class="section">
-        <span class="eyebrow">// 02 · workflow</span>
+      <section class="section reveal">
+        <span class="eyebrow">// 02 · your route</span>
         <h2>How it works</h2>
-        <p class="section-lead">Every assessment and advisory is saved to your account.</p>
-        <ol class="steps">
-          <li><h3>Scope it</h3><p>Cover the whole site, a few service categories, or a single AWS service.</p></li>
-          <li><h3>Answer the checklist</h3><p>Yes, No, Not sure, or Not applicable for each requirement and security control.</p></li>
-          <li><h3>Close the gaps</h3><p>See gaps by priority with the fix and the AWS guide. Export to Markdown or text.</p></li>
+        <p class="section-lead">Four stops from idea to advisory. You will see this same line at the top of every assessment page, so you always know where you are.</p>
+        <ol class="journey">
+          <li class="reveal"><span class="journey-stop">1</span><h3>Pick a folder</h3><p>Group website plans by client or project.</p></li>
+          <li class="reveal"><span class="journey-stop">2</span><h3>Answer the steps</h3><p>A guided tree of short questions, one step at a time.</p></li>
+          <li class="reveal"><span class="journey-stop">3</span><h3>Review and generate</h3><p>Check your answers, then create the advisory.</p></li>
+          <li class="reveal"><span class="journey-stop">4</span><h3>Read the advisory</h3><p>A visual step guide of what to fix, with the AWS guide for each task.</p></li>
         </ol>
       </section>
 
-      <section class="cta" data-guest>
+      <section class="cta reveal" data-guest>
         <div><h2>Review your launch plan before you deploy.</h2><p>Free account. No AWS credentials needed.</p></div>
         <a class="btn btn-primary btn-lg" href="/signup">Create an account</a>
       </section>
-      <section class="cta" data-member hidden>
+      <section class="cta reveal" data-member hidden>
         <div><h2>Pick up where you left off.</h2><p>Your folders, assessments and saved advisories are waiting.</p></div>
         <a class="btn btn-primary btn-lg" href="/app">Open my assessments</a>
       </section>
-
     </div>
   </main>
 </body>

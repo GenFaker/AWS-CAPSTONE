@@ -102,9 +102,7 @@ function renderHeader(user) {
     <a class="brand" href="/" aria-label="AWS Web Advisory home">${LOGO}<span class="brand-text">AWS Web Advisory<small>secure · plan · launch</small></span></a>
     <nav class="nav-pill${user ? '' : ' guest'}" aria-label="Main">${pill}</nav>
     <div class="nav-actions">${actions}</div></div>`;
-  const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 8);
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+
   $('#logout')?.addEventListener('click', async () => {
     try { await api.post('/api/auth/logout'); } finally { location.href = '/'; }
   });
@@ -135,10 +133,66 @@ function renderFooter() {
   document.body.append(footer);
 }
 
+/* Page chrome: the header tucks away while scrolling down and returns on scroll up,
+   a back-to-top button appears on long pages, cards follow the pointer with a soft
+   spotlight, and elements marked .reveal slide in as they scroll into view. */
+let revealObserver;
+function reveal(root = document) {
+  revealObserver ||= 'IntersectionObserver' in window ? new IntersectionObserver(entries => entries.forEach(entry => {
+    if (entry.isIntersecting) { entry.target.classList.add('in'); revealObserver.unobserve(entry.target); }
+  }), { rootMargin: '0px 0px -8% 0px' }) : null;
+  $$('.reveal:not(.in)', root).forEach(el => revealObserver ? revealObserver.observe(el) : el.classList.add('in'));
+}
+
+function initChrome() {
+  const header = $('#site-header');
+  const top = document.createElement('button');
+  top.type = 'button';
+  top.className = 'to-top';
+  top.hidden = true;
+  top.innerHTML = '<span aria-hidden="true">&uarr;</span><span class="sr-only">Back to top</span>';
+  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  document.body.append(top);
+  let last = window.scrollY;
+  const onScroll = () => {
+    const y = window.scrollY;
+    const menuOpen = $('#settings-toggle')?.getAttribute('aria-expanded') === 'true';
+    if (header && Math.abs(y - last) > 4) {
+      header.classList.toggle('tucked', y > last && y > 90 && !menuOpen && !header.contains(document.activeElement));
+      last = y;
+    }
+    header?.classList.toggle('scrolled', y > 8);
+    if (y < 10) header?.classList.remove('tucked');
+    top.hidden = y < 640;
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  header?.addEventListener('focusin', () => header.classList.remove('tucked'));
+  onScroll();
+  document.addEventListener('pointermove', event => {
+    const card = event.target.closest?.('.card, .gtask, .hop');
+    if (!card) return;
+    const box = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${event.clientX - box.left}px`);
+    card.style.setProperty('--my', `${event.clientY - box.top}px`);
+  }, { passive: true });
+  reveal();
+}
+
+/* "You are here" route: the stations of an assessment, so users always know where they are.
+   stations: [{ label, href }]; current: index of the station the user is on. */
+function routeBar(stations, current, note = '') {
+  return `<nav class="route" id="route" aria-label="Where you are"><ol>${stations.map((station, index) => {
+    const state = index < current ? 'done' : index === current ? 'current' : 'todo';
+    const inner = `<span class="stop" aria-hidden="true">${index < current ? '&#10003;' : index + 1}</span><span class="station-label">${esc(station.label)}</span>${index === current ? `<span class="here">${esc(note || 'You are here')}</span>` : ''}`;
+    return `<li class="station ${state}"${index === current ? ' aria-current="step"' : ''}>${station.href && index !== current ? `<a href="${station.href}">${inner}</a>` : `<span>${inner}</span>`}</li>`;
+  }).join('')}</ol></nav>`;
+}
+
 async function initHeader() {
   const user = await currentUser();
   renderHeader(user);
   renderFooter();
+  initChrome();
   // Pages can mark content for visitors (data-guest) or signed-in users (data-member).
   $$('[data-guest]').forEach(el => { el.hidden = Boolean(user); });
   $$('[data-member]').forEach(el => { el.hidden = !user; });
