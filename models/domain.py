@@ -2,8 +2,9 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from enum import Enum
+import re
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class Answer(str, Enum):
     YES = "yes"
@@ -48,9 +49,35 @@ class ServiceRecommendation(DomainModel):
     conditional: bool = False
     risks: list[RiskEntry] = Field(default_factory=list)
 
+def plain_note(text: str) -> str:
+    """Turn a dataset passage into one clean plain-text sentence group (idempotent)."""
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)   # Markdown links and images
+    text = re.sub(r"<[^>]{1,200}>", " ", text)                 # stray markup tags
+    text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", text)            # bold
+    text = text.replace("`", "")                                 # inline code keeps its text
+    text = re.sub(r"(?<![\w*])\*(?=\w)([^*\n]+?)(?<=\w)\*(?![\w*])", r"\1", text)  # *italic*, not s3:* or "*"
+    text = re.sub(r"^\s*(#{1,6}|>+|[-*+\u2022]|\d{1,2}[.)])\s+", "", text)
+    text = re.sub(r"\s*\|\s*", ", ", text).strip(" ,")
+    text = " ".join(text.split())
+    text = text.lstrip("-:;,.)] ")
+    if not text:
+        return text
+    text = text[0].upper() + text[1:]
+    if text[-1] not in ".!?…:":
+        text += "."
+    return text
+
+
 class DatasetNote(DomainModel):
+    """Guidance drawn from an admin's knowledge dataset, shown as plain advisory text."""
     dataset: str = Field(max_length=200)
     excerpt: str = Field(max_length=600)
+    risk_id: str | None = Field(default=None, max_length=128)
+
+    @field_validator("excerpt")
+    @classmethod
+    def _plain(cls, value: str) -> str:
+        return plain_note(value)
 
 class AssessmentScope(DomainModel):
     """Explicit assessment coverage; skipped requirements are never answers."""

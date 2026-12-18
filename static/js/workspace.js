@@ -679,6 +679,10 @@ async function renderReport(id) {
   const remote = report.provider_used !== 'mock' && Object.keys(report.ai_explanations || {}).length;
   const category = cid => state.kb.categories.find(c => c.id === cid)?.name || cid;
 
+  // Knowledge from the admin's datasets reads as part of the advice: tips that match a task sit
+  // inside it as "Also check", the rest become a short "Good to know" list for the service.
+  const notesFor = service => report.dataset_notes?.[service.service_id] || [];
+  const riskIds = service => new Set(service.risks.map(r => r.id));
   const services = report.recommendations.map(service => `<section class="card service">
       <div class="card-head"><div><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
         <p>${esc(service.reason)}</p></div></div>
@@ -687,11 +691,12 @@ async function renderReport(id) {
         return `<details class="risk" id="${riskAnchor(service, risk)}"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
           <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc(risk.severity)} priority</span></summary>
           <div class="risk-body"><p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>
+          ${notesFor(service).filter(note => note.risk_id === risk.id).map(note => `<p><strong>Also check:</strong> ${esc(note.excerpt)}</p>`).join('')}
           <div class="links"><a href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">AWS documentation &nearr;</a>${risk.frameworks.map(f =>
             `<a href="${safeLink(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.framework)} ${esc(f.reference)} &nearr;</a>`).join('')}</div></div></details>`;
       }).join('')}
       ${report.ai_explanations?.[service.service_id] ? `<div class="note"><strong>${remote ? 'AI explanation (not reviewed by an expert)' : 'Explanation'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}
-      ${report.dataset_notes?.[service.service_id]?.length ? `<div class="note dataset-notes"><strong>From your knowledge datasets</strong><ul>${report.dataset_notes[service.service_id].map(note => `<li><q>${esc(note.excerpt)}</q><small>${esc(note.dataset)}</small></li>`).join('')}</ul></div>` : ''}
+      ${(general => general.length ? `<div class="good-to-know"><strong>Good to know</strong><ul>${general.map(note => `<li>${esc(note.excerpt)}</li>`).join('')}</ul></div>` : '')(notesFor(service).filter(note => !riskIds(service).has(note.risk_id)))}
     </section>`).join('');
 
   view().innerHTML = assessmentRoute(3, { assessmentId }, 'Your advisory') + `<a href="#/a/${esc(assessmentId)}">&larr; Back to assessment</a>

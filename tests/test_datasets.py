@@ -103,9 +103,28 @@ def test_active_datasets_feed_new_advisories(admin_client, client, application):
     assert notes[0]["dataset"] == "S3 findings.md"
     assert "Block Public Access" in notes[0]["excerpt"]
     assert not any("printers" in note["excerpt"] for note in notes)
-    assert "From dataset S3 findings.md" in client.get(f"/api/reports/{result['handle']}/export?format=txt").text
-    assert "From dataset" in client.get(f"/api/reports/{result['handle']}/export").text
+    text_export = client.get(f"/api/reports/{result['handle']}/export?format=txt").text
+    assert "Block Public Access" in text_export and "From dataset" not in text_export
+    assert any(line.startswith(("Also check: ", "Good to know: ")) for line in text_export.splitlines())
+    assert "Block Public Access" in client.get(f"/api/reports/{result['handle']}/export").text
 
+
+def test_dataset_passages_read_as_plain_advice():
+    from services.datasets import _passages
+    markdown = (
+        "## Amazon S3\n\n"
+        "- **Never** make a bucket public with `ACLs`; use [Block Public Access](https://example.test/bpa)\n"
+        "- keep bucket versioning on for website uploads\n"
+        "- never grant `s3:*` to `\"Principal\": \"*\"`\n\n"
+        "| Setting | Value |\n|---|---|\n\n"
+        "```json\n{\"Effect\": \"Allow\", \"Principal\": \"*\", \"Action\": \"s3:*\"}\n```\n"
+    )
+    passages = _passages(markdown)
+    assert passages[0][1] == ("Never make a bucket public with ACLs; use Block Public Access. "
+                              "Keep bucket versioning on for website uploads. "
+                              "Never grant s3:* to \"Principal\": \"*\".")
+    assert "Amazon S3" in passages[0][0]
+    assert not any("Effect" in shown for _, shown in passages)
 
 def test_inactive_datasets_are_not_used(admin_client, client, application):
     dataset = upload(admin_client, "S3 findings.md", S3_NOTES.encode()).json()

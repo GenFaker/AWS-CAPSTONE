@@ -20,7 +20,7 @@ from typing import Any
 from uuid import uuid4
 import zipfile
 
-from models.domain import AssessmentResult, DatasetNote
+from models.domain import AssessmentResult, DatasetNote, plain_note
 from services.storage import PersistentWorkspace, StorageNotFound, _identifier, _now
 
 MAX_DATASET_BYTES = 4 * 1024 * 1024        # Vercel caps request bodies at 4.5 MB.
@@ -236,21 +236,67 @@ _STOP = {"the", "and", "for", "with", "that", "this", "from", "are", "not", "use
          "access", "data", "missing", "unresolved"}
 
 
-def _passages(text: str) -> list[str]:
-    """Split text into paragraph-sized passages of a few hundred characters."""
-    blocks = [b.strip() for b in re.split(r"\n\s*\n|\n(?=[-*#\d])", text) if b.strip()]
-    passages: list[str] = []
-    for block in blocks:
-        block = re.sub(r"\s+", " ", block)
-        while len(block) > 900:
-            cut = block.rfind(". ", 0, 700)
+_MARKER = re.compile(r"^\s*(#{1,6}|>+|[-*+\u2022]|\d{1,2}[.)])\s+")
+_RULE = re.compile(r"^[\s|:\-=_*#~]+$")
+_CODEY = re.compile(r"[{}\[\]<>=;\"\\$]")
+
+
+def _passages(text: str) -> list[tuple[str, str]]:
+    """Split text into passages, each as (text to match against, plain text to show).
+
+    Headings count toward matching (a section titled "S3" is about S3) but are not shown;
+    list items become sentences, table rows become comma lists, and code-like blocks are skipped.
+    """
+    passages: list[tuple[str, str]] = []
+    heading = ""
+    for block in re.split(r"\n\s*\n", text):
+        shown: list[str] = []
+        for raw in block.splitlines():
+            line = raw.strip()
+            if not line or _RULE.match(line):
+                continue
+            if re.match(r"^#{1,6}\s", line) or (len(line) < 60 and line.endswith(":") and not shown):
+                heading = plain_note(line).rstrip(".:")
+                continue
+            sentence = plain_note(_MARKER.sub("", line))
+            if sentence:
+                shown.append(sentence)
+        body = " ".join(shown)
+        if len(body) < 40 or len(_CODEY.findall(body)) > len(body) * 0.06:
+            continue
+        while len(body) > 900:
+            cut = body.rfind(". ", 0, 700)
             cut = cut + 1 if cut > 200 else 700
-            passages.append(block[:cut].strip())
-            block = block[cut:].strip()
-        if len(block) >= 25:
-            passages.append(block)
+            passages.append((f"{heading} {body[:cut]}", body[:cut].strip()))
+            body = body[cut:].strip()
+        if len(body) >= 40:
+            passages.append((f"{heading} {body}", body))
     return passages
 
+
+def _excerpt(passage: str) -> str:
+    """Whole sentences up to the excerpt limit; a word-level cut only when one sentence is too long."""
+    if len(passage) <= EXCERPT_CHARS:
+        return passage
+    kept = ""
+    for sentence in re.split(r"(?<=[.!?])\s+", passage):
+        if len(kept) + len(sentence) + 1 > EXCERPT_CHARS:
+            break
+        kept = f"{kept} {sentence}".strip()
+    return kept or passage[:EXCERPT_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def _best_risk(excerpt: str, risks: list) -> str | None:
+    """The risk whose wording the excerpt shares most, so the tip can sit with that task."""
+    words = {w for w in _WORD.findall(excerpt.lower()) if len(w) > 3 and w not in _STOP}
+    best, best_score = None, 1
+    for risk in risks:
+        vocabulary = {w for w in _WORD.findall(f"{risk.title} {risk.description} {risk.action} {risk.dimension}".lower())
+                      if len(w) > 3 and w not in _STOP}
+        score = len(words & vocabulary)
+        if score > best_score:
+            best, best_score = risk.id, score
+    return best
 
 def _service_terms(name: str, service_id: str) -> list[str]:
     short = re.sub(r"^(amazon|aws)\s+", "", name, flags=re.IGNORECASE).strip()
@@ -259,7 +305,7 @@ def _service_terms(name: str, service_id: str) -> list[str]:
 
 
 def find_notes(result: AssessmentResult, texts: list[tuple[str, str]]) -> dict[str, list[DatasetNote]]:
-    corpus = [(dataset, passage, passage.lower()) for dataset, text in texts for passage in _passages(text)]
+    corpus = [(dataset, shown, match.lower()) for dataset, text in texts for match, shown in _passages(text)]
     notes: dict[str, list[DatasetNote]] = {}
     for service in result.recommendations:
         patterns = [re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])") for term in _service_terms(service.name, service.service_id)]
@@ -277,11 +323,17 @@ def find_notes(result: AssessmentResult, texts: list[tuple[str, str]]) -> dict[s
         scored.sort()
         picked, seen = [], set()
         for _, _, dataset, passage in scored:
-            excerpt = passage if len(passage) <= EXCERPT_CHARS else passage[:EXCERPT_CHARS].rsplit(" ", 1)[0] + "…"
+            excerpt = _excerpt(passage)
+            # A leading "Amazon S3:" label is redundant inside that service's own card.
+            for term in sorted(_service_terms(service.name, service.service_id), key=len, reverse=True):
+                if excerpt.lower().startswith(term) and excerpt[len(term):len(term) + 1] in {":", "-", "\u2013"}:
+                    rest = excerpt[len(term) + 1:].strip()
+                    excerpt = rest[:1].upper() + rest[1:] if len(rest) >= 25 else excerpt
+                    break
             if excerpt in seen:
                 continue
             seen.add(excerpt)
-            picked.append(DatasetNote(dataset=dataset[:200], excerpt=excerpt))
+            picked.append(DatasetNote(dataset=dataset[:200], excerpt=excerpt, risk_id=_best_risk(excerpt, service.risks)))
             if len(picked) == NOTES_PER_SERVICE:
                 break
         if picked:

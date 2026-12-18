@@ -224,11 +224,18 @@ class AdvisoryReport:
             if explanation:
                 label = "Offline supplemental explanation" if result.provider_used == "mock" else "AI supplemental explanation (unverified)"
                 lines.extend([f"**{label}:** {_inline(explanation)}", ""])
-            for note in result.dataset_notes.get(service.service_id, []):
-                lines.extend([f"> **From dataset {_inline(note.dataset)}:** {_inline(note.excerpt)}", ""])
+            notes = result.dataset_notes.get(service.service_id, [])
+            risk_ids = {risk.id for risk in service.risks}
+            general = [note for note in notes if note.risk_id not in risk_ids]
+            if general:
+                lines.extend(["**Good to know:**", ""])
+                lines.extend(f"- {_inline(note.excerpt)}" for note in general)
+                lines.append("")
             if service.risks:
                 for risk in service.risks:
-                    lines.extend(self._markdown_risk(risk))
+                    block = self._markdown_risk(risk)
+                    tips = [f"- **Also check:** {_inline(note.excerpt)}" for note in notes if note.risk_id == risk.id]
+                    lines.extend(block[:-1] + tips + block[-1:])
             else:
                 lines.extend(["No technical risk entries were returned. This is not a finding that the service is secure.", ""])
         lines.extend(["## Assessment limitations and uncertainty", ""])
@@ -290,8 +297,11 @@ class AdvisoryReport:
             if explanation:
                 label = "Offline supplemental explanation" if result.provider_used == "mock" else "AI supplemental explanation (unverified)"
                 lines.append(f"{label}: {_plain(explanation)}")
-            for note in result.dataset_notes.get(service.service_id, []):
-                lines.append(f"From dataset {_plain(note.dataset)}: {_plain(note.excerpt)}")
+            notes = result.dataset_notes.get(service.service_id, [])
+            risk_ids = {risk.id for risk in service.risks}
+            for note in notes:
+                if note.risk_id not in risk_ids:
+                    lines.append(f"Good to know: {_plain(note.excerpt)}")
             for risk in service.risks:
                 lines.extend([
                     "",
@@ -310,6 +320,7 @@ class AdvisoryReport:
                     lines.append("  Mapping unavailable; requires expert review.")
                 url = _documentation_url(risk.aws_doc_url) or "Documentation URL unavailable; verify with an AWS expert"
                 lines.append(f"AWS documentation reference: {url}")
+                lines.extend(f"Also check: {_plain(note.excerpt)}" for note in notes if note.risk_id == risk.id)
             if not service.risks:
                 lines.append("No risk entries returned; this is not a finding that the service is secure.")
         lines.extend(["", "ASSESSMENT LIMITATIONS AND UNCERTAINTY"])

@@ -375,6 +375,10 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
 .note { padding: 14px 22px; background: var(--sunken); border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
 .note strong { display: block; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--text); margin-bottom: 4px; }
+.good-to-know { padding: 14px 22px 16px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+.good-to-know strong { display: block; margin-bottom: 8px; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--text); }
+.good-to-know ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.good-to-know li::marker { color: var(--accent); }
 .plain-list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
 .plain-list li + li { margin-top: 4px; }
 
@@ -739,10 +743,6 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 td.actions a.btn + .btn, td.actions .btn + a.btn { margin-left: 6px; }
 .preview-dialog { width: min(820px, 100% - 32px); }
 .dataset-text { max-height: 60vh; overflow: auto; margin: 0; padding: 16px; border-radius: 8px; background: var(--sunken); border: 1px solid var(--border); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--text); }
-.dataset-notes ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
-.dataset-notes li { padding: 10px 12px; border-left: 3px solid var(--teal); border-radius: 0 8px 8px 0; background: rgba(45, 212, 191, .06); }
-.dataset-notes q { display: block; color: var(--text); quotes: none; }
-.dataset-notes small { display: block; margin-top: 4px; font: 500 11px var(--mono); color: var(--teal-deep); }
 @media (max-width: 720px) {
   .dropzone { flex-direction: column; }
 }.nowrap { white-space: nowrap; }
