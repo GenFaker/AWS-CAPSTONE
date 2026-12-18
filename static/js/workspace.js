@@ -548,9 +548,9 @@ function highlight(graph, node) {
   flow(graph);
 }
 
-/* Only the line flowing into the hovered service animates; its task lines on the right
-   are already drawn, so they light up the instant the service is hovered. */
-const FLOW_TRUNK_MS = 320;
+/* The step line into the hovered service lights up instantly; the service-to-task lines
+   on the right then flow out smoothly from the service. */
+const FLOW_BRANCH_MS = 420;
 function flow(graph) {
   graph.getAnimations({ subtree: true }).forEach(animation => { if (animation.id === 'flow') animation.cancel(); });
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -562,7 +562,7 @@ function flow(graph) {
       { duration, delay, easing, fill: 'backwards' });
     animation.id = 'flow';
   };
-  trunk.forEach(path => start(path, 0, FLOW_TRUNK_MS, 'ease-out'));
+  lit.filter(path => !trunk.includes(path)).forEach(path => start(path, 0, FLOW_BRANCH_MS, 'ease-out'));
 }
 
 function initPlan() {
