@@ -233,7 +233,7 @@ def test_admin_manages_folders_assessments_and_reports(admin_client, client, app
     assert admin_client.delete(f"/api/admin/folders/{folder['id']}").status_code == 404
 
     counts = admin_client.get("/api/admin/overview").json()["counts"]
-    assert counts == {"users": 2, "admins": 1, "folders": 1, "assessments": 0, "reports": 0}
+    assert counts == {"users": 2, "admins": 1, "folders": 1, "assessments": 0, "reports": 0, "datasets": 0}
 
 
 def test_admin_can_reassign_a_folder(admin_client, client, application):

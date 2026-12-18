@@ -18,18 +18,21 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
+from urllib.parse import quote, unquote
+
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 from models.accounts import (
-    AdminAssessmentCreate, AdminAssessmentUpdate, AdminFolderCreate, AdminFolderUpdate,
+    AdminAssessmentCreate, AdminAssessmentUpdate, AdminDatasetUpdate, AdminFolderCreate, AdminFolderUpdate,
     AdminUserCreate, AdminUserUpdate, LoginIn, PasswordIn, ProfileIn, SignupIn,
 )
 from models.domain import AssessmentRequest, AssessmentResult, AssessmentScope, ProviderSettings, ServiceRecommendation
 from models.workspace import AssessmentCreate, AssessmentMove, AssessmentUpdate, FolderCreate, FolderRemoval, FolderRename
 from services.accounts import SESSION_DAYS, Accounts
 from services.config import Settings, load_dotenv
+from services.datasets import MAX_DATASET_BYTES, Datasets
 from services.evaluator import KnowledgeBase, RuleEvaluator
 from services.llm_client import DEFAULT_MODELS, enrich_report
 from services.report import AdvisoryReport
@@ -90,6 +93,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     else:
         workspace = PersistentWorkspace(settings.data_dir)
     accounts = Accounts(workspace)
+    datasets = Datasets(workspace)
     if settings.admin_email and settings.admin_password:
         if accounts.ensure_admin(settings.admin_email, settings.admin_password) is None:
             print(f"ADMIN_EMAIL {settings.admin_email} belongs to a customer account and ADMIN_PASSWORD "
@@ -108,6 +112,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     app.state.knowledge_base = kb
     app.state.workspace = workspace
     app.state.accounts = accounts
+    app.state.datasets = datasets
     app.state.limiter = limiter
 
     # Request guard -----------------------------------------------------------
@@ -129,11 +134,15 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             # A custom header cannot be sent cross-site without a CORS preflight we never grant.
             if request.url.path.startswith("/api/") and request.headers.get("x-requested-with") != "fetch":
                 return reject("Missing request header.", 403)
+            limit = MAX_BODY_BYTES
+            if request.method == "POST" and request.url.path == "/api/admin/datasets":
+                limit = MAX_DATASET_BYTES + 1024
             body = bytearray()
             async for chunk in request.stream():
                 body.extend(chunk)
-                if len(body) > MAX_BODY_BYTES:
-                    return reject("Request is too large.", 413)
+                if len(body) > limit:
+                    return reject("Each dataset file can be at most 4 MB." if limit > MAX_BODY_BYTES
+                                  else "Request is too large.", 413)
             request._body = bytes(body)
         return harden(await call_next(request))
 
@@ -375,6 +384,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             result = RuleEvaluator(kb).evaluate(payload.title.strip(), payload.answers, scope)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
+        result = datasets.attach_notes(result)
         async with generation_lock:
             result = await enrich_report(result, ai)
         # No await between this check and the save, so two requests cannot both finish it.
@@ -411,7 +421,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     @admin.get("/overview")
     async def overview() -> dict:
-        return {"counts": workspace.counts(), "ai": ai_status(), "knowledge_base": kb.version,
+        return {"counts": {**workspace.counts(), "datasets": datasets.count()["total"]}, "ai": ai_status(), "knowledge_base": kb.version,
                 "database": "PostgreSQL" if settings.database_url else "SQLite"}
 
     @admin.post("/ai-test")
@@ -513,6 +523,42 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         if not workspace.delete_report(report_id):
             raise StorageNotFound("Report not found.")
         return {"deleted": True}
+
+    @admin.get("/datasets")
+    async def admin_datasets() -> list[dict]:
+        return datasets.list()
+
+    @admin.post("/datasets", status_code=201)
+    async def admin_upload_dataset(request: Request, current: dict = Depends(require_admin)) -> dict:
+        # The file arrives as the raw request body; its name travels URL-encoded in a header.
+        filename = unquote(request.headers.get("x-file-name", ""))
+        description = unquote(request.headers.get("x-description", ""))
+        try:
+            return datasets.add(filename, await request.body(), content_type=request.headers.get("content-type", ""),
+                                description=description, uploaded_by=current["email"])
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+
+    @admin.patch("/datasets/{dataset_id}")
+    async def admin_update_dataset(dataset_id: str, payload: AdminDatasetUpdate) -> dict:
+        return datasets.update(dataset_id, name=payload.name, description=payload.description, active=payload.active)
+
+    @admin.delete("/datasets/{dataset_id}")
+    async def admin_delete_dataset(dataset_id: str) -> dict:
+        datasets.delete(dataset_id)
+        return {"deleted": True}
+
+    @admin.get("/datasets/{dataset_id}/text")
+    async def admin_dataset_text(dataset_id: str) -> dict:
+        meta = datasets.get(dataset_id)
+        return {"dataset": meta, "text": datasets.text(dataset_id), "truncated": meta["text_chars"] > 20_000}
+
+    @admin.get("/datasets/{dataset_id}/download")
+    async def admin_dataset_download(dataset_id: str) -> Response:
+        filename, data = datasets.file(dataset_id)
+        # Always a download, never rendered, so an uploaded HTML or SVG file cannot run in the site.
+        return Response(data, media_type="application/octet-stream", headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"})
 
     app.include_router(admin)
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

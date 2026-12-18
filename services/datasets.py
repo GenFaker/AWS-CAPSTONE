@@ -1,0 +1,289 @@
+"""Admin-supplied knowledge datasets about AWS misconfigurations.
+
+Any file type can be stored. Readable text is pulled out of plain-text formats
+(TXT, Markdown, CSV, JSON, YAML, XML, Terraform, logs and similar), HTML, PDF,
+and Office files (Word, Excel, PowerPoint, OpenDocument). Files with no readable
+text are kept for download only.
+
+Active datasets feed each new advisory: the passages that mention a recommended
+AWS service are attached to that service as reference notes, and are passed to
+the optional AI provider as context. They never change the rule engine's
+findings, which stay deterministic.
+"""
+from __future__ import annotations
+
+import hashlib
+import html
+import io
+import re
+from typing import Any
+from uuid import uuid4
+import zipfile
+
+from models.domain import AssessmentResult, DatasetNote
+from services.storage import PersistentWorkspace, StorageNotFound, _identifier, _now
+
+MAX_DATASET_BYTES = 4 * 1024 * 1024        # Vercel caps request bodies at 4.5 MB.
+MAX_TEXT_CHARS = 1_500_000
+NOTES_PER_SERVICE = 3
+EXCERPT_CHARS = 420
+
+_TEXT_SUFFIXES = {
+    "txt", "md", "markdown", "rst", "csv", "tsv", "json", "jsonl", "ndjson", "yaml", "yml", "xml",
+    "html", "htm", "log", "tf", "tfvars", "hcl", "ini", "cfg", "conf", "toml", "env", "sql", "py",
+    "js", "ts", "sh", "ps1", "template", "policy",
+}
+_OFFICE_PARTS = {
+    "docx": ("word/document.xml",),
+    "pptx": ("ppt/slides/",),
+    "xlsx": ("xl/sharedStrings.xml", "xl/worksheets/"),
+    "odt": ("content.xml",), "ods": ("content.xml",), "odp": ("content.xml",),
+}
+
+
+def clean_filename(value: str) -> str:
+    name = re.split(r"[\\/]", value or "")[-1]
+    name = "".join(ch for ch in name if ch.isprintable() and ch not in '"<>|*?:').strip(" .")
+    return name[:200] or "dataset"
+
+
+def _suffix(filename: str) -> str:
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+
+def _strip_markup(text: str) -> str:
+    text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    return html.unescape(text)
+
+
+def _decode(data: bytes) -> str | None:
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return data.decode("utf-16")
+        except UnicodeDecodeError:
+            return None
+    if b"\x00" in data[:8192]:
+        return None
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return None
+
+
+def _office_text(data: bytes, suffix: str) -> str | None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            prefixes = _OFFICE_PARTS[suffix]
+            parts = sorted(n for n in archive.namelist()
+                           if n.endswith(".xml") and any(n == p or (p.endswith("/") and n.startswith(p)) for p in prefixes))
+            chunks, total = [], 0
+            for part in parts:
+                info = archive.getinfo(part)
+                if total + info.file_size > 40 * 1024 * 1024:   # Refuse zip bombs.
+                    break
+                total += info.file_size
+                xml = archive.read(part).decode("utf-8", "replace")
+                xml = re.sub(r"</(w:p|a:p|text:p|row|si)>", "\n", xml)
+                chunks.append(_strip_markup(xml))
+            return "\n".join(chunks)
+    except (zipfile.BadZipFile, KeyError, OSError, RuntimeError):
+        return None
+
+
+def _pdf_text(data: bytes) -> str | None:
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return None
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        return "\n".join((page.extract_text() or "") for page in reader.pages[:400])
+    except Exception:   # Malformed PDFs raise many different errors; keep the file, skip its text.
+        return None
+
+
+def extract_text(filename: str, data: bytes) -> tuple[str, str]:
+    """Return (text, extraction label). The label says how the text was read."""
+    suffix = _suffix(filename)
+    text: str | None = None
+    label = "Stored only (no readable text)"
+    if suffix == "pdf" or data.startswith(b"%PDF"):
+        text = _pdf_text(data)
+        label = "PDF text" if text and text.strip() else "PDF (no text layer)"
+    elif suffix in _OFFICE_PARTS:
+        text = _office_text(data, suffix)
+        label = f"{suffix.upper()} text"
+    else:
+        decoded = _decode(data)
+        if decoded is not None and (suffix in _TEXT_SUFFIXES or not suffix or decoded.isprintable() or "\n" in decoded):
+            text = _strip_markup(decoded) if suffix in {"html", "htm", "xml"} else decoded
+            label = f"{suffix.upper() or 'Plain'} text"
+    if not text or not text.strip():
+        return "", label if label.startswith("PDF") else "Stored only (no readable text)"
+    text = text.replace("\x00", "")
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    text = re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    return text[:MAX_TEXT_CHARS], label
+
+
+def _public(row: Any) -> dict[str, Any]:
+    return {"id": row["id"], "name": row["name"], "filename": row["filename"], "content_type": row["content_type"],
+            "size": row["size"], "sha256": row["sha256"], "description": row["description"],
+            "extraction": row["extraction"], "text_chars": row["text_chars"], "active": bool(row["active"]),
+            "uploaded_by": row["uploaded_by"], "created_at": row["created_at"]}
+
+
+_LIST_COLUMNS = ("id,name,filename,content_type,size,sha256,description,extraction,active,uploaded_by,created_at,"
+                 "LENGTH(text_content) AS text_chars")
+
+
+class Datasets:
+    """Dataset storage on the application's database (SQLite or PostgreSQL)."""
+
+    def __init__(self, workspace: PersistentWorkspace) -> None:
+        self.workspace = workspace
+
+    def _tx(self, write: bool = False):
+        return self.workspace._transaction(write=write)
+
+    def add(self, filename: str, data: bytes, *, content_type: str = "", description: str = "",
+            uploaded_by: str | None = None) -> dict[str, Any]:
+        filename = clean_filename(filename)
+        if not data:
+            raise ValueError("The file is empty.")
+        if len(data) > MAX_DATASET_BYTES:
+            raise ValueError("Each dataset file can be at most 4 MB.")
+        text, extraction = extract_text(filename, data)
+        dataset_id, digest = str(uuid4()), hashlib.sha256(data).hexdigest()
+        content_type = (content_type or "application/octet-stream").split(";")[0].strip()[:120] or "application/octet-stream"
+        with self._tx(write=True) as connection:
+            connection.execute("""INSERT INTO datasets(id,name,filename,content_type,size,sha256,description,
+                text_content,extraction,active,uploaded_by,created_at,data) VALUES(?,?,?,?,?,?,?,?,?,1,?,?,?)""",
+                (dataset_id, filename, filename, content_type, len(data), digest, description.strip()[:500],
+                 text, extraction, uploaded_by, _now(), data))
+        return self.get(dataset_id)
+
+    def list(self) -> list[dict[str, Any]]:
+        with self._tx() as connection:
+            rows = connection.execute(f"SELECT {_LIST_COLUMNS} FROM datasets ORDER BY created_at DESC,id").fetchall()
+        return [_public(row) for row in rows]
+
+    def get(self, dataset_id: str) -> dict[str, Any]:
+        with self._tx() as connection:
+            row = connection.execute(f"SELECT {_LIST_COLUMNS} FROM datasets WHERE id=?", (_identifier(dataset_id),)).fetchone()
+        if row is None:
+            raise StorageNotFound("Dataset not found.")
+        return _public(row)
+
+    def file(self, dataset_id: str) -> tuple[str, bytes]:
+        with self._tx() as connection:
+            row = connection.execute("SELECT filename,data FROM datasets WHERE id=?", (_identifier(dataset_id),)).fetchone()
+        if row is None:
+            raise StorageNotFound("Dataset not found.")
+        return row["filename"], bytes(row["data"])
+
+    def text(self, dataset_id: str, limit: int = 20_000) -> str:
+        with self._tx() as connection:
+            row = connection.execute("SELECT text_content FROM datasets WHERE id=?", (_identifier(dataset_id),)).fetchone()
+        if row is None:
+            raise StorageNotFound("Dataset not found.")
+        return row["text_content"][:limit]
+
+    def update(self, dataset_id: str, *, name: str | None = None, description: str | None = None,
+               active: bool | None = None) -> dict[str, Any]:
+        identifier = _identifier(dataset_id)
+        with self._tx(write=True) as connection:
+            if not connection.execute("SELECT 1 FROM datasets WHERE id=?", (identifier,)).fetchone():
+                raise StorageNotFound("Dataset not found.")
+            if name is not None:
+                connection.execute("UPDATE datasets SET name=? WHERE id=?", (name.strip()[:200] or "dataset", identifier))
+            if description is not None:
+                connection.execute("UPDATE datasets SET description=? WHERE id=?", (description.strip()[:500], identifier))
+            if active is not None:
+                connection.execute("UPDATE datasets SET active=? WHERE id=?", (1 if active else 0, identifier))
+        return self.get(identifier)
+
+    def delete(self, dataset_id: str) -> None:
+        with self._tx(write=True) as connection:
+            if not connection.execute("SELECT 1 FROM datasets WHERE id=?", (_identifier(dataset_id),)).fetchone():
+                raise StorageNotFound("Dataset not found.")
+            connection.execute("DELETE FROM datasets WHERE id=?", (_identifier(dataset_id),))
+
+    def count(self) -> dict[str, int]:
+        with self._tx() as connection:
+            row = connection.execute("SELECT COUNT(*) AS total, COALESCE(SUM(active),0) AS active FROM datasets").fetchone()
+        return {"total": int(row["total"]), "active": int(row["active"])}
+
+    def active_texts(self) -> list[tuple[str, str]]:
+        with self._tx() as connection:
+            rows = connection.execute("""SELECT name,text_content FROM datasets
+                WHERE active=1 AND text_content<>'' ORDER BY created_at,id""").fetchall()
+        return [(row["name"], row["text_content"]) for row in rows]
+
+    def attach_notes(self, result: AssessmentResult) -> AssessmentResult:
+        """Attach the dataset passages that best match each recommended service."""
+        texts = self.active_texts()
+        if not texts or not result.recommendations:
+            return result
+        return result.model_copy(update={"dataset_notes": find_notes(result, texts)})
+
+
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP = {"the", "and", "for", "with", "that", "this", "from", "are", "not", "use", "your", "amazon", "aws",
+         "access", "data", "missing", "unresolved"}
+
+
+def _passages(text: str) -> list[str]:
+    """Split text into paragraph-sized passages of a few hundred characters."""
+    blocks = [b.strip() for b in re.split(r"\n\s*\n|\n(?=[-*#\d])", text) if b.strip()]
+    passages: list[str] = []
+    for block in blocks:
+        block = re.sub(r"\s+", " ", block)
+        while len(block) > 900:
+            cut = block.rfind(". ", 0, 700)
+            cut = cut + 1 if cut > 200 else 700
+            passages.append(block[:cut].strip())
+            block = block[cut:].strip()
+        if len(block) >= 25:
+            passages.append(block)
+    return passages
+
+
+def _service_terms(name: str, service_id: str) -> list[str]:
+    short = re.sub(r"^(amazon|aws)\s+", "", name, flags=re.IGNORECASE).strip()
+    terms = {name.lower(), short.lower(), service_id.lower().replace("_", " ")}
+    return [t for t in terms if len(t) >= 2]
+
+
+def find_notes(result: AssessmentResult, texts: list[tuple[str, str]]) -> dict[str, list[DatasetNote]]:
+    corpus = [(dataset, passage, passage.lower()) for dataset, text in texts for passage in _passages(text)]
+    notes: dict[str, list[DatasetNote]] = {}
+    for service in result.recommendations:
+        patterns = [re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])") for term in _service_terms(service.name, service.service_id)]
+        focus = [risk for risk in service.risks if risk.status in {"gap", "unresolved"}] or service.risks
+        keywords = {w for risk in focus for w in _WORD.findall((risk.title + " " + risk.dimension).lower())
+                    if len(w) > 3 and w not in _STOP}
+        scored = []
+        for index, (dataset, passage, lower) in enumerate(corpus):
+            mentions = sum(len(p.findall(lower)) for p in patterns)
+            if not mentions:
+                continue
+            words = set(_WORD.findall(lower))
+            score = min(mentions, 3) * 2 + len(keywords & words) + (2 if "misconfig" in lower else 0)
+            scored.append((-score, index, dataset, passage))
+        scored.sort()
+        picked, seen = [], set()
+        for _, _, dataset, passage in scored:
+            excerpt = passage if len(passage) <= EXCERPT_CHARS else passage[:EXCERPT_CHARS].rsplit(" ", 1)[0] + "…"
+            if excerpt in seen:
+                continue
+            seen.add(excerpt)
+            picked.append(DatasetNote(dataset=dataset[:200], excerpt=excerpt))
+            if len(picked) == NOTES_PER_SERVICE:
+                break
+        if picked:
+            notes[service.service_id] = picked
+    return notes

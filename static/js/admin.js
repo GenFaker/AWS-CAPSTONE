@@ -2,13 +2,21 @@
 'use strict';
 
 const STATUS_LABELS = { planning: 'Planning', in_progress: 'In progress', ready: 'Ready' };
-const data = { me: null, kb: null, users: [], folders: [], assessments: [], reports: [] };
+const data = { me: null, kb: null, users: [], folders: [], assessments: [], reports: [], datasets: [] };
 let currentTab = 'overview';
 const panel = () => $('#panel');
 
 const badge = (text, tone = '') => `<span class="badge ${tone}">${esc(text)}</span>`;
 const userOptions = () => data.users.map(u => [u.id, `${u.name} (${u.email})`]);
 const folderOptions = () => data.folders.map(f => [f.id, `${f.name} · ${f.owner_email || 'Unassigned'}`]);
+const MAX_UPLOAD = 4 * 1024 * 1024;
+function fileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+const extension = name => (name.includes('.') ? name.split('.').pop() : 'file').slice(0, 8).toUpperCase();
+
 function scopeLabel(scope) {
   if (!data.kb) return scope.mode;
   if (scope.mode === 'full') return 'Full';
@@ -87,11 +95,89 @@ const RESOURCES = {
     canDelete: () => true,
     deleteMessage: r => `This permanently deletes the advisory for "${r.assessment_title}" from ${formatDate(r.created_at, true)}.`,
   },
+  datasets: {
+    path: '/api/admin/datasets', noun: 'dataset',
+    columns: [
+      ['Dataset', d => `<strong>${esc(d.name)}</strong>${d.description ? `<small class="cell-sub">${esc(d.description)}</small>` : ''}`],
+      ['Type', d => badge(extension(d.filename))], ['Size', d => `<span class="nowrap">${esc(fileSize(d.size))}</span>`],
+      ['Readable text', d => d.text_chars ? `<span class="ok-text">${d.text_chars.toLocaleString()} chars</span><small class="cell-sub">${esc(d.extraction)}</small>`
+        : `<span class="muted">Stored for download</span><small class="cell-sub">${d.extraction.startsWith('PDF') ? esc(d.extraction) : 'No readable text'}</small>`],
+      ['Status', d => d.active ? badge('Active', 'badge-green') : badge('Off')],
+      ['Uploaded', d => `<span>${esc(formatDate(d.created_at))}</span><small class="cell-sub">${esc(d.uploaded_by || '')}</small>`]],
+    intro: () => `<section class="card dropzone" id="dropzone">
+        <div class="dropzone-icon" aria-hidden="true">&#8679;</div>
+        <div class="grow"><h2>Insert datasets</h2>
+          <p class="muted">Drop files here or choose them. Any file type is accepted, up to 4 MB each. Text is read from TXT, Markdown, CSV, JSON, YAML, XML, HTML, Terraform, logs, PDF, Word, Excel and PowerPoint files. Other files are stored for download.</p>
+          <p class="hint">Active datasets feed every new advisory: passages that mention a recommended AWS service appear under that service, and they are sent to the AI as context when an AI provider is set up. They never change the rule engine's findings.</p>
+          <div class="field"><label for="ds-description">Description <span class="hint">(optional, applies to this upload)</span></label>
+            <input id="ds-description" type="text" maxlength="500" placeholder="e.g. Common S3 and IAM misconfigurations from our 2026 review"></div>
+          <ul class="upload-list" id="upload-list"></ul></div>
+        <div><input id="ds-files" type="file" multiple class="sr-only"><label class="btn btn-primary" for="ds-files">Choose files</label></div>
+      </section>`,
+    rowActions: d => `<a class="btn btn-sm" href="/api/admin/datasets/${esc(d.id)}/download" download>Download</a>${d.text_chars ? `<button class="btn btn-sm" type="button" data-preview="${esc(d.id)}">Preview</button>` : ''}`,
+    onRender: () => initUpload(),
+    editFields: d => [
+      { name: 'name', label: 'Name', value: d.name, required: true, max: 200 },
+      { name: 'description', label: 'Description', type: 'textarea', value: d.description },
+      { name: 'active', label: 'Use in advisories', type: 'select', value: d.active ? 'on' : 'off', options: [['on', 'Active: feed new advisories'], ['off', 'Off: keep it stored only']] }],
+    toPayload: values => ({ name: values.name, description: values.description, active: values.active === 'on' }),
+    canDelete: () => true,
+    deleteMessage: d => `This permanently deletes "${d.name}" (${fileSize(d.size)}). Advisories already generated keep the notes they quoted.`,
+  },
 };
 
+function initUpload() {
+  const input = $('#ds-files');
+  const zone = $('#dropzone');
+  const list = $('#upload-list');
+  const send = async files => {
+    if (!files.length) return;
+    const description = $('#ds-description').value.trim();
+    let added = 0;
+    for (const file of files) {
+      const item = document.createElement('li');
+      item.innerHTML = `<span>${esc(file.name)}</span><span class="muted">${esc(fileSize(file.size))}</span><span class="state">Uploading…</span>`;
+      list.append(item);
+      const state = item.querySelector('.state');
+      if (file.size > MAX_UPLOAD) { state.textContent = 'Too large (4 MB max)'; item.classList.add('failed'); continue; }
+      try {
+        const saved = await api.upload('/api/admin/datasets', file, { 'X-File-Name': encodeURIComponent(file.name), 'X-Description': encodeURIComponent(description) });
+        state.textContent = saved.text_chars ? `Added · ${saved.text_chars.toLocaleString()} chars of text` : 'Added · stored only';
+        item.classList.add('done');
+        added++;
+      } catch (error) { state.textContent = error.message; item.classList.add('failed'); }
+    }
+    if (added) {
+      await loadAll();
+      const kept = list.innerHTML;
+      renderTable('datasets');
+      $('#upload-list').innerHTML = kept;
+      toast(added === 1 ? 'Dataset added.' : `${added} datasets added.`);
+    }
+  };
+  input.addEventListener('change', () => { send([...input.files]); input.value = ''; });
+  ['dragenter', 'dragover'].forEach(type => zone.addEventListener(type, event => { event.preventDefault(); zone.classList.add('dragging'); }));
+  ['dragleave', 'drop'].forEach(type => zone.addEventListener(type, event => { event.preventDefault(); zone.classList.remove('dragging'); }));
+  zone.addEventListener('drop', event => send([...event.dataTransfer.files]));
+}
+
+async function previewDataset(id) {
+  const info = await api.get(`/api/admin/datasets/${id}/text`);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'preview-dialog';
+  dialog.innerHTML = `<form method="dialog"><h2>${esc(info.dataset.name)}</h2>
+    <p class="hint">${esc(info.dataset.extraction)} · ${info.dataset.text_chars.toLocaleString()} characters${info.truncated ? ' · showing the first 20,000' : ''}</p>
+    <pre class="dataset-text">${esc(info.text)}</pre>
+    <div class="dialog-actions"><button class="btn btn-primary" value="close">Close</button></div></form>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove());
+  dialog.showModal();
+}
+
 async function loadAll() {
-  const [users, folders, assessments, reports] = await Promise.all(Object.values(RESOURCES).map(r => api.get(r.path)));
-  Object.assign(data, { users, folders, assessments, reports });
+  const keys = Object.keys(RESOURCES);
+  const lists = await Promise.all(keys.map(key => api.get(RESOURCES[key].path)));
+  keys.forEach((key, index) => { data[key] = lists[index]; });
   for (const key of Object.keys(RESOURCES)) { const el = $(`[data-count="${key}"]`); if (el) el.textContent = data[key].length; }
 }
 
@@ -113,7 +199,7 @@ async function renderOverview() {
     ? (ai.missing_key ? `${ai.configured_provider} is selected but its API key is missing, so explanations run offline.` : 'Offline explanations. No data is sent to an AI service.')
     : `${ai.provider === 'claude' ? 'Anthropic Claude' : 'Groq'} · ${ai.model}`;
   panel().innerHTML = `<div class="overview">
-      ${[['Users', c.users], ['Admins', c.admins], ['Folders', c.folders], ['Assessments', c.assessments], ['Advisories', c.reports]]
+      ${[['Users', c.users], ['Admins', c.admins], ['Folders', c.folders], ['Assessments', c.assessments], ['Advisories', c.reports], ['Datasets', c.datasets]]
         .map(([label, value]) => `<div class="card stat"><strong>${value}</strong><span>${label}</span></div>`).join('')}
     </div>
     <div class="card"><div class="card-head"><h2>System</h2></div><div class="table-wrap"><table><tbody>
@@ -136,7 +222,7 @@ async function renderOverview() {
 function renderTable(key) {
   const resource = RESOURCES[key];
   const query = $('#search')?.dataset.tab === key ? $('#search').value : '';
-  panel().innerHTML = `<div class="toolbar"><label class="sr-only" for="search">Search</label><input id="search" data-tab="${key}" type="search" placeholder="Search ${key}" value="${esc(query)}">
+  panel().innerHTML = (resource.intro ? resource.intro() : '') + `<div class="toolbar"><label class="sr-only" for="search">Search</label><input id="search" data-tab="${key}" type="search" placeholder="Search ${key}" value="${esc(query)}">
       <span class="grow"></span>${resource.createFields ? `<button class="btn btn-primary" id="create" type="button">Add ${resource.noun}</button>` : ''}</div>
     ${resource.readOnlyNote ? `<p class="hint">${esc(resource.readOnlyNote)}</p>` : ''}
     <div class="card"><div class="table-wrap"><table><thead><tr>${resource.columns.map(([label]) => `<th>${label}</th>`).join('')}<th><span class="sr-only">Actions</span></th></tr></thead>
@@ -145,16 +231,19 @@ function renderTable(key) {
     const text = $('#search').value.trim().toLowerCase();
     const rows = data[key].filter(item => !text || JSON.stringify(item).toLowerCase().includes(text));
     $('#rows').innerHTML = rows.length ? rows.map(item => `<tr>${resource.columns.map(([, cell]) => `<td>${cell(item)}</td>`).join('')}
-      <td class="actions">${resource.editFields ? `<button class="btn btn-sm" type="button" data-edit="${esc(item.id)}">Edit</button>` : ''}${resource.canDelete(item)
+      <td class="actions">${resource.rowActions ? resource.rowActions(item) : ''}${resource.editFields ? `<button class="btn btn-sm" type="button" data-edit="${esc(item.id)}">Edit</button>` : ''}${resource.canDelete(item)
         ? `<button class="btn btn-sm btn-danger" type="button" data-delete="${esc(item.id)}">Delete</button>` : ''}</td></tr>`).join('')
       : `<tr><td colspan="${resource.columns.length + 1}" class="empty">${text ? 'No matches.' : `No ${key} yet.`}</td></tr>`;
   };
   draw();
   $('#search').addEventListener('input', draw);
   $('#create')?.addEventListener('click', () => createItem(key));
+  resource.onRender?.();
   $('#rows').addEventListener('click', event => {
     const edit = event.target.closest('[data-edit]');
     const remove = event.target.closest('[data-delete]');
+    const preview = event.target.closest('[data-preview]');
+    if (preview) previewDataset(preview.dataset.preview).catch(error => toast(error.message, true));
     if (edit) editItem(key, edit.dataset.edit);
     if (remove) deleteItem(key, remove.dataset.delete);
   });

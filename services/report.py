@@ -224,6 +224,8 @@ class AdvisoryReport:
             if explanation:
                 label = "Offline supplemental explanation" if result.provider_used == "mock" else "AI supplemental explanation (unverified)"
                 lines.extend([f"**{label}:** {_inline(explanation)}", ""])
+            for note in result.dataset_notes.get(service.service_id, []):
+                lines.extend([f"> **From dataset {_inline(note.dataset)}:** {_inline(note.excerpt)}", ""])
             if service.risks:
                 for risk in service.risks:
                     lines.extend(self._markdown_risk(risk))
@@ -288,6 +290,8 @@ class AdvisoryReport:
             if explanation:
                 label = "Offline supplemental explanation" if result.provider_used == "mock" else "AI supplemental explanation (unverified)"
                 lines.append(f"{label}: {_plain(explanation)}")
+            for note in result.dataset_notes.get(service.service_id, []):
+                lines.append(f"From dataset {_plain(note.dataset)}: {_plain(note.excerpt)}")
             for risk in service.risks:
                 lines.extend([
                     "",

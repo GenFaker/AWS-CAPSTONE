@@ -48,6 +48,10 @@ class ServiceRecommendation(DomainModel):
     conditional: bool = False
     risks: list[RiskEntry] = Field(default_factory=list)
 
+class DatasetNote(DomainModel):
+    dataset: str = Field(max_length=200)
+    excerpt: str = Field(max_length=600)
+
 class AssessmentScope(DomainModel):
     """Explicit assessment coverage; skipped requirements are never answers."""
     mode: Literal["full", "partial", "single"] = "full"
@@ -73,6 +77,7 @@ class AssessmentResult(DomainModel):
     scope: AssessmentScope = Field(default_factory=AssessmentScope)
     assessed_categories: list[str] = Field(default_factory=list)
     excluded_categories: list[str] = Field(default_factory=list)
+    dataset_notes: dict[str, list[DatasetNote]] = Field(default_factory=dict)
 
 class ProviderSettings(DomainModel):
     provider: Literal["mock", "groq", "claude"] = "mock"

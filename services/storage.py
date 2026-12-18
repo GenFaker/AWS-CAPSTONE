@@ -146,6 +146,21 @@ class PersistentWorkspace:
                     );
                     CREATE INDEX IF NOT EXISTS idx_assessment_folder ON assessments(folder_id);
                     CREATE INDEX IF NOT EXISTS idx_report_assessment ON reports(assessment_id, created_at DESC);
+                    CREATE TABLE IF NOT EXISTS datasets (
+                        id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        filename TEXT NOT NULL,
+                        content_type TEXT NOT NULL,
+                        size INTEGER NOT NULL,
+                        sha256 TEXT NOT NULL,
+                        description TEXT NOT NULL DEFAULT '',
+                        text_content TEXT NOT NULL DEFAULT '',
+                        extraction TEXT NOT NULL,
+                        active INTEGER NOT NULL DEFAULT 1,
+                        uploaded_by TEXT,
+                        created_at TEXT NOT NULL,
+                        data BLOB NOT NULL
+                    );
                     PRAGMA user_version = 2;
                     COMMIT;
                 """)

@@ -561,6 +561,7 @@ async function renderReport(id) {
             `<a href="${safeLink(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.framework)} ${esc(f.reference)} &nearr;</a>`).join('')}</div></div></details>`;
       }).join('')}
       ${report.ai_explanations?.[service.service_id] ? `<div class="note"><strong>${remote ? 'AI explanation (not reviewed by an expert)' : 'Explanation'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}
+      ${report.dataset_notes?.[service.service_id]?.length ? `<div class="note dataset-notes"><strong>From your knowledge datasets</strong><ul>${report.dataset_notes[service.service_id].map(note => `<li><q>${esc(note.excerpt)}</q><small>${esc(note.dataset)}</small></li>`).join('')}</ul></div>` : ''}
     </section>`).join('');
 
   view().innerHTML = assessmentRoute(3, { assessmentId }, 'Your advisory') + `<a href="#/a/${esc(assessmentId)}">&larr; Back to assessment</a>

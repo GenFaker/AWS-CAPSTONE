@@ -18,14 +18,15 @@ class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
 
-async function request(path, { method = 'GET', body, raw = false } = {}) {
+async function request(path, { method = 'GET', body, raw = false, file, headers = {} } = {}) {
   let response;
   try {
     response = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: { 'X-Requested-With': 'fetch', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: { 'X-Requested-With': 'fetch', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(file ? { 'Content-Type': file.type || 'application/octet-stream' } : {}), ...headers },
+      body: file || (body !== undefined ? JSON.stringify(body) : undefined),
     });
   } catch {
     throw new ApiError('Could not reach the server. Check your connection and try again.', 0);
@@ -49,6 +50,7 @@ const api = {
   patch: (path, body) => request(path, { method: 'PATCH', body }),
   del: (path, body) => request(path, { method: 'DELETE', body }),
   raw: path => request(path, { raw: true }),
+  upload: (path, file, headers = {}) => request(path, { method: 'POST', file, headers }),
 };
 
 let toastTimer;

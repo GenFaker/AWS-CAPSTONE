@@ -115,3 +115,9 @@ class AdminAssessmentUpdate(DomainModel):
     folder_id: str | None = Field(default=None, min_length=1, max_length=64)
     plan_status: PlanStatus | None = None
     notes: str | None = Field(default=None, max_length=20000)
+
+
+class AdminDatasetUpdate(DomainModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=500)
+    active: bool | None = None
