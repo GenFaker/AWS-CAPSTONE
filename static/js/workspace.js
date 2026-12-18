@@ -450,8 +450,8 @@ function stepGraph(stage, number) {
         <span class="sevbar">${stage.tasks.map(t => `<i class="sev-${esc(t.severity)}"></i>`).join('')}</span>
         <span class="root-count">${stage.tasks.length} ${stage.tasks.length === 1 ? 'task' : 'tasks'}</span></div></div>
       <div class="g-rows">${stage.branches.map(({ service, risks }) => `<div class="g-row">
-        <div class="gnode gsvc" id="${svc(service)}" data-from="${root}"><strong>${esc(service.name)}</strong><span class="n">${risks.length}</span></div>
-        <div class="g-tasks">${risks.map(risk => `<button type="button" class="gnode gtask" data-from="${svc(service)}" data-risk="${riskAnchor(service, risk)}">
+        <button type="button" class="gnode gsvc" id="${svc(service)}" data-from="${root}" aria-expanded="false" aria-controls="${svc(service)}-tasks"><span class="twisty" aria-hidden="true"></span><strong>${esc(service.name)}</strong><span class="n">${risks.length}</span></button>
+        <div class="g-tasks" id="${svc(service)}-tasks" hidden>${risks.map(risk => `<button type="button" class="gnode gtask" data-from="${svc(service)}" data-risk="${riskAnchor(service, risk)}">
           <span class="sev sev-${esc(risk.severity)}"></span><span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small></span><span class="go" aria-hidden="true">&rarr;</span></button>`).join('')}</div>
       </div>`).join('')}</div>
     </div></div>`;
@@ -465,6 +465,7 @@ function actionPlan(report) {
       <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div>
       ${stages.length ? `<div class="plan-tools">
         <button type="button" class="plan-btn" data-plan-toggle aria-controls="plan-guide" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show the steps</span></button>
+        <button type="button" class="plan-btn plan-open" data-expand-all aria-pressed="false">Expand all services</button>
         <button type="button" class="plan-btn plan-skip" data-plan-skip>Go to details by service <span aria-hidden="true">&darr;</span></button>
       </div>` : ''}</div>
     <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1)).join('')}</div>
@@ -497,9 +498,12 @@ function drawEdges(graph) {
       .sort((p, q) => Math.abs(p - centre) - Math.abs(q - centre))[0];
     exits.set(root.id, level !== undefined && Math.abs(level - centre) <= Math.min(28, r.height / 2 - 10) ? level : centre);
   });
+  // Lines already on screen keep still; only lines for newly opened services draw in.
+  const seen = graph.drawnEdges || new Set();
+  graph.drawnEdges = new Set();
   graph.querySelectorAll('[data-from]').forEach(target => {
     const source = graph.querySelector(`#${CSS.escape(target.dataset.from)}`);
-    if (!source) return;
+    if (!source || !target.getClientRects().length) return;
     const a = source.getBoundingClientRect();
     const b = target.getBoundingClientRect();
     const x1 = Math.round(a.right - box.left), y1 = exits.get(source.id) ?? mid(source);
@@ -520,6 +524,9 @@ function drawEdges(graph) {
     path.setAttribute('pathLength', '1');
     path.classList.add('edge');
     path.dataset.a = target.dataset.from;
+    const key = `${target.dataset.from}>${target.id || target.dataset.risk}`;
+    graph.drawnEdges.add(key);
+    if (seen.has(key)) path.classList.add('drawn');
     path.dataset.b = target.id || '';
     svg.append(path);
     const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -601,6 +608,41 @@ function initPlan() {
   });
   requestAnimationFrame(redraw);
   new ResizeObserver(redraw).observe($('.guide', plan));
+
+  // Services fold like a tree (Registry Editor style): tasks stay hidden until a service is opened.
+  const expandAll = $('[data-expand-all]', plan);
+  const syncExpandAll = () => {
+    if (!expandAll) return;
+    const all = $$('.gsvc', plan).every(node => node.getAttribute('aria-expanded') === 'true');
+    expandAll.setAttribute('aria-pressed', String(all));
+    expandAll.textContent = all ? 'Collapse all services' : 'Expand all services';
+  };
+  const setOpen = (node, open) => {
+    node.setAttribute('aria-expanded', String(open));
+    document.getElementById(node.getAttribute('aria-controls')).hidden = !open;
+    node.closest('.g-row').classList.toggle('open', open);
+  };
+  plan.addEventListener('click', event => {
+    const node = event.target.closest('.gsvc');
+    if (!node) return;
+    setOpen(node, node.getAttribute('aria-expanded') !== 'true');
+    redraw();
+    syncExpandAll();
+  });
+  plan.addEventListener('keydown', event => {
+    const node = event.target.closest('.gsvc');
+    if (!node || !['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+    event.preventDefault();
+    const open = event.key === 'ArrowRight';
+    if ((node.getAttribute('aria-expanded') === 'true') !== open) { setOpen(node, open); redraw(); syncExpandAll(); }
+    else if (open) document.getElementById(node.getAttribute('aria-controls')).querySelector('.gtask')?.focus();
+  });
+  expandAll?.addEventListener('click', () => {
+    const open = expandAll.getAttribute('aria-pressed') !== 'true';
+    $$('.gsvc', plan).forEach(node => setOpen(node, open));
+    redraw();
+    syncExpandAll();
+  });
   graphs.forEach(graph => {
     // Crossing the empty gap between a service and its tasks must not switch the branch off,
     // or it would replay its flow on arrival and feel delayed. Only another node or leaving
