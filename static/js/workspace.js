@@ -471,6 +471,9 @@ function actionPlan(report) {
 /* Lines between graph nodes: every [data-from] node gets a curve from its source. */
 function drawEdges(graph) {
   graph.querySelector('svg.edges')?.remove();
+  graph.dataset.lit = '';
+  graph.classList.remove('focusing');
+  graph.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
   if (getComputedStyle(graph).flexDirection === 'column') return;
   const box = graph.getBoundingClientRect();
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -514,20 +517,42 @@ function drawEdges(graph) {
 
 /* Hovering a service or task lights up its branch and dims the rest of that step. */
 function highlight(graph, node) {
+  const svc = node ? (node.classList.contains('gsvc') ? node.id : node.dataset.from) : null;
+  // mouseover repeats as the pointer crosses child elements; only a new branch restarts the flow.
+  if (svc && svc === graph.dataset.lit) return;
+  graph.dataset.lit = svc || '';
   graph.classList.toggle('focusing', Boolean(node));
   graph.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
-  if (!node) return;
-  const svc = node.classList.contains('gsvc') ? node.id : node.dataset.from;
+  if (!node) { flow(graph); return; }
   node.classList.add('hl');
   graph.querySelectorAll(`#${CSS.escape(svc)}, [data-from="${svc}"]`).forEach(el => el.classList.add('hl'));
   graph.querySelectorAll('path.edge').forEach(path => {
     if (path.dataset.a === svc || path.dataset.b === svc) path.classList.add('hl');
   });
   // Shared trunk segments overlap, so lift the lit paths above the dimmed ones.
-  // Moving a path restarts its CSS draw animation, so mark every path as drawn first:
-  // the whole branch then lights up at once instead of the moved parts redrawing late.
+  // Moving a path would restart its CSS draw animation, so retire that animation first;
+  // flow() below then runs one timed sequence for the lit branch.
   graph.querySelectorAll('path.edge').forEach(path => path.classList.add('drawn'));
   graph.querySelectorAll('path.edge.hl').forEach(path => path.parentNode.append(path));
+  flow(graph);
+}
+
+/* The lit branch flows in one continuous stroke: the step-to-service line draws first,
+   and the service-to-task lines start the moment it arrives. */
+const FLOW_TRUNK_MS = 320, FLOW_BRANCH_MS = 280;
+function flow(graph) {
+  graph.getAnimations({ subtree: true }).forEach(animation => { if (animation.id === 'flow') animation.cancel(); });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const lit = [...graph.querySelectorAll('path.edge.hl')];
+  if (!lit.length) return;
+  const trunk = lit.filter(path => path.classList.contains('trunk'));
+  const start = (path, delay, duration, easing) => {
+    const animation = path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+      { duration, delay, easing, fill: 'backwards' });
+    animation.id = 'flow';
+  };
+  trunk.forEach(path => start(path, 0, FLOW_TRUNK_MS, 'ease-in'));
+  lit.filter(path => !trunk.includes(path)).forEach(path => start(path, trunk.length ? FLOW_TRUNK_MS : 0, FLOW_BRANCH_MS, 'ease-out'));
 }
 
 function initPlan() {
