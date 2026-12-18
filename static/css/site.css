@@ -415,6 +415,7 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .edge { fill: none; stroke: var(--tone); stroke-width: 2; opacity: .45; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .7s ease-out forwards; transition: opacity .15s, stroke-width .15s; }
 .edge-dot { fill: var(--tone); opacity: .6; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+.edge.drawn { animation: none; stroke-dashoffset: 0; }
 .g-root { flex: 0 0 220px; display: flex; align-items: flex-start; position: relative; z-index: 1; }
 .g-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
 .g-row { display: flex; align-items: center; gap: 64px; }

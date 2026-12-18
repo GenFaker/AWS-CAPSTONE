@@ -524,6 +524,9 @@ function highlight(graph, node) {
     if (path.dataset.a === svc || path.dataset.b === svc) path.classList.add('hl');
   });
   // Shared trunk segments overlap, so lift the lit paths above the dimmed ones.
+  // Moving a path restarts its CSS draw animation, so mark every path as drawn first:
+  // the whole branch then lights up at once instead of the moved parts redrawing late.
+  graph.querySelectorAll('path.edge').forEach(path => path.classList.add('drawn'));
   graph.querySelectorAll('path.edge.hl').forEach(path => path.parentNode.append(path));
 }
 
