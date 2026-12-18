@@ -595,18 +595,27 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .flow::after { display: none; } }
 
 /* Journey (home "how it works") */
-.journey { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; list-style: none; margin: 0; padding: 0; }
-.journey::before { content: ""; position: absolute; left: 12%; right: 12%; top: 25px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--teal)); opacity: .55; }
-.journey li { position: relative; text-align: center; padding: 0 8px; }
-.journey-stop { position: relative; display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; font: 700 18px var(--mono); color: #fff; background: var(--ink); border: 3px solid var(--accent); box-shadow: 0 0 0 6px var(--bg); transition: transform .25s, background-color .25s; }
-.journey li:last-child .journey-stop { border-color: var(--teal); }
-.journey li:hover .journey-stop { transform: scale(1.1) rotate(-6deg); background: var(--accent); color: var(--accent-ink); }
-.journey h3 { font-size: 16px; }
-.journey p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.journey { display: grid; grid-template-columns: repeat(4, 1fr); align-items: start; gap: 16px; list-style: none; margin: 0; padding: 0; }
+/* A rising staircase of cards: each stop sits a little higher, and its meter fills a little further. */
+.journey li { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 20px; transition: transform .25s, border-color .25s, opacity .7s cubic-bezier(.2, .8, .2, 1); }
+.journey li:nth-child(1) { margin-top: 54px; }
+.journey li:nth-child(2) { margin-top: 36px; }
+.journey li:nth-child(3) { margin-top: 18px; }
+.journey li:hover { transform: translateY(-4px); border-color: rgba(255, 153, 0, .45); }
+.journey-tag { font: 600 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--teal); }
+.journey-num { position: absolute; right: 12px; top: 4px; font: 800 58px/1 var(--mono); color: transparent; -webkit-text-stroke: 1.5px rgba(255, 153, 0, .28); pointer-events: none; transition: -webkit-text-stroke-color .25s; }
+.journey li:hover .journey-num { -webkit-text-stroke-color: rgba(255, 153, 0, .7); }
+.journey h3 { position: relative; margin-top: 18px; font-size: 16px; }
+.journey p { position: relative; color: var(--muted); font-size: 14px; flex: 1; }
+.journey-meter { display: block; height: 4px; margin-top: 10px; border-radius: 4px; background: rgba(148, 178, 214, .14); overflow: hidden; }
+.journey-meter i { display: block; width: 25%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--teal)); transform-origin: left; transform: scaleX(0); transition: transform .9s .3s cubic-bezier(.2, .8, .2, 1); }
+.journey li:nth-child(2) .journey-meter i { width: 50%; }
+.journey li:nth-child(3) .journey-meter i { width: 75%; }
+.journey li:nth-child(4) .journey-meter i { width: 100%; }
+.journey li.in .journey-meter i { transform: scaleX(1); }
 .journey li.reveal:nth-child(2) { transition-delay: .12s; }
 .journey li.reveal:nth-child(3) { transition-delay: .24s; }
 .journey li.reveal:nth-child(4) { transition-delay: .36s; }
-
 /* Console types itself line by line */
 .console .ln { display: inline-block; clip-path: inset(0 100% 0 0); animation: typeline .5s steps(22) forwards; }
 .console .ln:nth-child(2) { animation-delay: .5s; }
@@ -651,8 +660,8 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 @media (max-width: 900px) {
   .arch-steps { grid-template-columns: 1fr; }
   .arch-steps li + li { margin-top: 14px; padding-top: 14px; border-left: 0; border-top: 1px solid var(--border); }
-  .journey { grid-template-columns: 1fr 1fr; row-gap: 28px; }
-  .journey::before { display: none; }
+  .journey { grid-template-columns: 1fr 1fr; }
+  .journey li:nth-child(n) { margin-top: 0; }
 }
 @media (max-width: 640px) {
   .flow { grid-template-columns: 1fr; row-gap: 18px; }
