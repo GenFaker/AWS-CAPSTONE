@@ -486,11 +486,21 @@ function drawEdges(graph) {
     const b = target.getBoundingClientRect();
     const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
     const x2 = b.left - box.left, y2 = b.top + b.height / 2 - box.top;
-    const bend = Math.max(24, (x2 - x1) / 2);
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
+    if (source.classList.contains('groot')) {
+      // Step to services: one shared trunk with a rounded elbow into each service,
+      // so many services read as a tidy bus instead of a bundle of crossing curves.
+      const tx = x1 + Math.min(28, (x2 - x1) / 2);
+      const dy = y2 - y1, r = Math.min(12, Math.abs(dy) / 2, (x2 - tx) / 2);
+      path.setAttribute('d', Math.abs(dy) < 1 ? `M${x1} ${y1} H${x2}`
+        : `M${x1} ${y1} H${tx} V${y2 - Math.sign(dy) * r} Q${tx} ${y2} ${tx + r} ${y2} H${x2}`);
+      path.classList.add('trunk');
+    } else {
+      const bend = Math.max(24, (x2 - x1) / 2);
+      path.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
+    }
     path.setAttribute('pathLength', '1');
-    path.setAttribute('class', 'edge');
+    path.classList.add('edge');
     path.dataset.a = target.dataset.from;
     path.dataset.b = target.id || '';
     svg.append(path);
@@ -513,6 +523,8 @@ function highlight(graph, node) {
   graph.querySelectorAll('path.edge').forEach(path => {
     if (path.dataset.a === svc || path.dataset.b === svc) path.classList.add('hl');
   });
+  // Shared trunk segments overlap, so lift the lit paths above the dimmed ones.
+  graph.querySelectorAll('path.edge.hl').forEach(path => path.parentNode.append(path));
 }
 
 function initPlan() {
