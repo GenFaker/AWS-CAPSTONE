@@ -446,7 +446,12 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .gsvc[aria-expanded="true"] { background: var(--tone-soft); }
 .g-tasks[hidden] { display: none; }
 .g-row.open .g-tasks { animation: rise .25s ease-out; }
-.plan.collapsed .plan-open { display: none; }
+.step-all { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; padding: 6px 11px 6px 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: transparent; color: var(--text); font: 600 12.5px/1 var(--font); cursor: pointer; transition: background-color .15s, border-color .15s; }
+.step-all .twisty { width: 14px; height: 14px; border: 0; }
+.step-all:hover { border-color: var(--tone); background: var(--tone-soft); }
+.step-all:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.step-all[aria-pressed="true"] { border-color: var(--tone); background: var(--tone-soft); }
+.step-all[aria-pressed="true"] .twisty::before { transform: translateY(-1px) rotate(45deg); }
 .gsvc .n { font: 600 11px var(--mono); color: var(--tone); background: var(--tone-soft); border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
 .gtask { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 10px 12px; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
 .gtask .sev { margin-top: 5px; }
