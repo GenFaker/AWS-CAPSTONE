@@ -1,4 +1,4 @@
-/* Home page: the hosting explorer tabs (click or arrow keys). */
+/* Home page: the hosting explorer tabs (click or arrow keys) and its secure-step checklists. */
 'use strict';
 
 (() => {
@@ -14,7 +14,7 @@
     });
   };
   tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('click', () => { select(tab); tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); });
     tab.addEventListener('keydown', event => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
       if (!step) return;
@@ -25,4 +25,17 @@
     });
   });
   if (tabs.length) select(tabs[0]);
+
+  // Harden it: ticking the first secure steps fills that panel's meter.
+  $$('.harden').forEach(box => {
+    const boxes = $$('input[type="checkbox"]', box);
+    const update = () => {
+      const done = boxes.filter(input => input.checked).length;
+      $('[data-done]', box).textContent = done;
+      $('.harden-meter i', box).style.setProperty('--p', done / boxes.length);
+      box.classList.toggle('complete', done === boxes.length);
+    };
+    box.addEventListener('change', update);
+    update();
+  });
 })();
