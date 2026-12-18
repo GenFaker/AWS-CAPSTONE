@@ -393,7 +393,7 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .plan-skip { border-color: rgba(45, 212, 191, .45); color: var(--teal); }
 .plan-btn .chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
 .plan.collapsed .plan-btn .chev { transform: translateY(1px) rotate(-135deg); }
-.plan.collapsed .guide, .plan.collapsed .plan-legend, .plan.collapsed .plan-foot { display: none; }
+.plan.collapsed .guide, .plan.collapsed .plan-legend, .plan.collapsed .plan-foot, .plan.collapsed .plan-skip { display: none; }
 .details-title { scroll-margin-top: 96px; }
 .details-title:focus { outline: none; }
 .sev { display: inline-block; width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--faint); }

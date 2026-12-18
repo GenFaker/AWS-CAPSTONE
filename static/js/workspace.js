@@ -459,12 +459,12 @@ function stepGraph(stage, number) {
 
 function actionPlan(report) {
   const stages = planStages(report);
-  return `<section class="card plan" id="plan">
+  return `<section class="card plan collapsed" id="plan">
     <div class="plan-head"><span class="eyebrow">// your step guide</span><h2>What to do next</h2>
       <p>${stages.length ? 'Follow the steps in order. Each step branches to the AWS services involved and then to the tasks. Click a task to open its full explanation and AWS guide.' : 'No gaps, open questions or planned controls to follow up. Your stated plan is clear.'}</p>
       <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div>
       ${stages.length ? `<div class="plan-tools">
-        <button type="button" class="plan-btn" data-plan-toggle aria-controls="plan-guide" aria-expanded="true"><span class="chev" aria-hidden="true"></span><span data-label>Hide the steps</span></button>
+        <button type="button" class="plan-btn" data-plan-toggle aria-controls="plan-guide" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show the steps</span></button>
         <button type="button" class="plan-btn plan-skip" data-plan-skip>Go to details by service <span aria-hidden="true">&darr;</span></button>
       </div>` : ''}</div>
     <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1)).join('')}</div>
@@ -573,7 +573,7 @@ function initPlan() {
   const plan = $('#plan');
   if (!plan) return;
   const graphs = $$('[data-graph]', plan);
-  // Readers who want the per-service details can fold the step guide away; the choice is remembered.
+  // The step guide starts folded so the per-service details are in view; Show the steps opens it.
   const toggle = $('[data-plan-toggle]', plan);
   const setCollapsed = collapsed => {
     plan.classList.toggle('collapsed', collapsed);
@@ -582,12 +582,10 @@ function initPlan() {
     $('[data-label]', toggle).textContent = collapsed ? 'Show the steps' : 'Hide the steps';
   };
   if (toggle) {
-    setCollapsed(localStorage.getItem('plan-collapsed') === '1');
     toggle.addEventListener('click', () => {
       const collapsed = !plan.classList.contains('collapsed');
-      localStorage.setItem('plan-collapsed', collapsed ? '1' : '0');
       setCollapsed(collapsed);
-      if (!collapsed) requestAnimationFrame(redraw);
+      if (!collapsed) redraw();
     });
   }
   $('[data-plan-skip]', plan)?.addEventListener('click', () => {
