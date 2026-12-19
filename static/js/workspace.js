@@ -697,11 +697,7 @@ async function renderReport(id) {
   const open = service => service.risks.filter(r => r.status === 'gap' || r.status === 'unresolved').length;
   const many = report.recommendations.length > 1;
   // With several services, each one can be minimized to its header so the reader can focus on a priority first.
-  const serviceBar = many ? `<div class="svc-bar" id="svc-bar" role="group" aria-label="Show or minimize services" hidden>
-      <span class="svc-bar-label">Services</span>
-      ${report.recommendations.map(service => `<button type="button" class="svc-chip" data-svc-chip="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-pressed="true"><span class="svc-dot" aria-hidden="true"></span>${esc(service.name)}${open(service) ? `<span class="svc-open">${open(service)}</span>` : ''}</button>`).join('')}
-      <span class="svc-bar-actions"><button type="button" class="svc-act" data-svc-all="show">Show all</button><button type="button" class="svc-act" data-svc-all="min">Minimize all</button></span>
-    </div>` : '';
+  const serviceBar = many ? `<span class="svc-bar" id="svc-bar" role="group" aria-label="Show or minimize all services" hidden><button type="button" class="svc-act" data-svc-all="show">Show all</button><button type="button" class="svc-act" data-svc-all="min">Minimize all</button></span>` : '';
   const services = report.recommendations.map(service => `<section class="card service" id="${svcId(service)}">
       <div class="card-head"><div class="grow"><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
         <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} tasks${open(service) ? ` · ${open(service)} to fix first` : ''} · minimized</p></div>
@@ -734,7 +730,7 @@ async function renderReport(id) {
     <div class="stack">
       ${concerns.length ? `<div class="alert alert-warn"><strong>Clarify these requirements</strong><ul class="plain-list">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? actionPlan(report) + `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2>${many ? '<button type="button" class="svc-menu" data-svc-menu aria-controls="svc-bar" aria-expanded="false" aria-label="Show or minimize services" title="Show or minimize services"><svg class="dots" viewBox="0 0 18 4" width="18" height="4" aria-hidden="true" focusable="false"><circle cx="2" cy="2" r="2"/><circle cx="9" cy="2" r="2"/><circle cx="16" cy="2" r="2"/></svg></button>' : ''}</div>` + serviceBar : ''}
+      ${report.recommendations.length ? actionPlan(report) + `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2>${many ? '<button type="button" class="svc-menu" data-svc-menu aria-controls="svc-bar" aria-expanded="false" aria-label="Show or minimize services" title="Show or minimize services"><svg class="dots" viewBox="0 0 18 4" width="18" height="4" aria-hidden="true" focusable="false"><circle cx="2" cy="2" r="2"/><circle cx="9" cy="2" r="2"/><circle cx="16" cy="2" r="2"/></svg></button>' : ''}${serviceBar}</div>` : ''}
       ${services || '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
@@ -759,13 +755,11 @@ function initServiceBar() {
     $(`#${id}-body`).hidden = !open;
     const button = $(`[data-svc-min="${id}"]`);
     if (button) { button.setAttribute('aria-expanded', String(open)); $('[data-label]', button).textContent = open ? 'Minimize' : 'Expand'; }
-    $(`[data-svc-chip="${id}"]`)?.setAttribute('aria-pressed', String(open));
   };
   const isOpen = id => !document.getElementById(id)?.classList.contains('minimized');
-  $$('[data-svc-chip]').forEach(chip => chip.addEventListener('click', () => setOpen(chip.dataset.svcChip, !isOpen(chip.dataset.svcChip))));
   $$('[data-svc-min]').forEach(button => button.addEventListener('click', () => setOpen(button.dataset.svcMin, !isOpen(button.dataset.svcMin))));
   $$('[data-svc-all]').forEach(button => button.addEventListener('click', () =>
-    $$('[data-svc-chip]').forEach(chip => setOpen(chip.dataset.svcChip, button.dataset.svcAll === 'show'))));
+    $$('[data-svc-min]').forEach(toggle => setOpen(toggle.dataset.svcMin, button.dataset.svcAll === 'show'))));
 }
 
 async function exportReport(id, format) {
