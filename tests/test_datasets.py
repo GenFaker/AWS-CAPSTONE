@@ -124,10 +124,32 @@ def test_dataset_passages_read_as_plain_advice():
                               "Keep bucket versioning on for website uploads. "
                               "Never grant s3:* to \"Principal\": \"*\".")
     assert "Amazon S3" in passages[0][0]
-    assert not any("Effect" in shown for _, shown in passages)
+    assert not any("Effect" in shown for _, shown, _ in passages)
 
 def test_inactive_datasets_are_not_used(admin_client, client, application):
     dataset = upload(admin_client, "S3 findings.md", S3_NOTES.encode()).json()
     admin_client.patch(f"/api/admin/datasets/{dataset['id']}", json={"active": False})
     result = _finish_s3_assessment(client, application)
     assert result["report"]["dataset_notes"] == {}
+
+
+def test_structured_records_become_aws_findings_without_code():
+    from services.datasets import _passages
+    jsonl = "\n".join([
+        '{"id":"V1","description":"Publicly accessible S3 bucket exposing sensitive data.","category":"Misconfiguration",'
+        '"cloud_provider":"AWS","vulnerable_code":"{ \\"Principal\\": \\"*\\" }","poc":"aws s3 ls s3://bucket --no-sign-request"}',
+        '{"id":"V2","description":"Azure Blob Storage with anonymous read access.","cloud_provider":"Azure","poc":"curl x"}',
+    ])
+    passages = _passages(jsonl)
+    assert [(shown, kind) for _, shown, kind in passages] == [
+        ("Publicly accessible S3 bucket exposing sensitive data.", "finding")]
+    assert "aws s3 ls" not in passages[0][0] and "Principal" not in passages[0][0]
+    csv_text = "title,remediation,provider\nOpen RDS snapshot shared publicly,Make the snapshot private,AWS\n"
+    assert _passages(csv_text)[0][1] == "Open RDS snapshot shared publicly. Make the snapshot private."
+
+
+def test_stored_code_like_notes_are_dropped():
+    from models.domain import DatasetNote, looks_like_code
+    raw = '{"id":"VUL029","description":"x","vulnerable_code":"{ \\"Effect\\": \\"Allow\\" }"}'
+    assert looks_like_code(raw)
+    assert DatasetNote(dataset="d", excerpt="Keep Block Public Access on.").kind == "tip"

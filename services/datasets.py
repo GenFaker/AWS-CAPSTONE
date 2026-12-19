@@ -12,15 +12,17 @@ findings, which stay deterministic.
 """
 from __future__ import annotations
 
+import csv
 import hashlib
 import html
 import io
+import json
 import re
 from typing import Any
 from uuid import uuid4
 import zipfile
 
-from models.domain import AssessmentResult, DatasetNote, plain_note
+from models.domain import AssessmentResult, DatasetNote, looks_like_code, plain_note
 from services.storage import PersistentWorkspace, StorageNotFound, _identifier, _now
 
 MAX_DATASET_BYTES = 4 * 1024 * 1024        # Vercel caps request bodies at 4.5 MB.
@@ -238,10 +240,71 @@ _STOP = {"the", "and", "for", "with", "that", "this", "from", "are", "not", "use
 
 _MARKER = re.compile(r"^\s*(#{1,6}|>+|[-*+\u2022]|\d{1,2}[.)])\s+")
 _RULE = re.compile(r"^[\s|:\-=_*#~]+$")
-_CODEY = re.compile(r"[{}\[\]<>=;\"\\$]")
 
 
-def _passages(text: str) -> list[tuple[str, str]]:
+_TEXT_KEYS = ("description", "title", "summary", "issue", "finding", "misconfiguration", "risk", "details", "name")
+_FIX_KEYS = ("remediation", "recommendation", "mitigation", "fix", "solution", "guidance", "prevention")
+_PROVIDER_KEYS = ("cloud_provider", "provider", "cloud", "platform", "vendor")
+_NOISE_KEYS = {"id", "poc", "exploit", "command", "commands", "code", "vulnerable_code", "payload", "timestamp",
+               "date", "created_at", "updated_at", "link", "url", "source", "references", "cve"}
+
+
+def _records(text: str) -> list[dict] | None:
+    """Rows of a structured dataset (JSON array or object, JSON Lines, or CSV with a description column)."""
+    stripped = text.strip()
+    if not stripped:
+        return None
+    rows: object = None
+    if stripped[0] in "[{":
+        try:
+            rows = json.loads(stripped)
+        except ValueError:
+            try:
+                rows = [json.loads(line) for line in stripped.splitlines() if line.strip()]
+            except ValueError:
+                return None
+        if isinstance(rows, dict):
+            nested = [value for value in rows.values() if isinstance(value, list) and value and isinstance(value[0], dict)]
+            rows = nested[0] if nested else [rows]
+    else:
+        header = stripped.split("\n", 1)[0].lower()
+        if not any(key in header for key in _TEXT_KEYS) or not ("," in header or "\t" in header):
+            return None
+        try:
+            rows = list(csv.DictReader(io.StringIO(stripped), dialect=csv.Sniffer().sniff(header, ",\t;")))
+        except csv.Error:
+            return None
+    rows = [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    return rows or None
+
+
+def _record_passage(record: dict) -> tuple[str, str, str] | None:
+    """One record as readable text: what goes wrong (and how to fix it, when the record says).
+
+    Records for other clouds are skipped, and code, commands and proof-of-concept fields are never shown.
+    """
+    fields = {str(key).strip().lower(): value for key, value in record.items() if isinstance(value, str) and value.strip()}
+    provider = next((fields[key] for key in _PROVIDER_KEYS if key in fields), "")
+    if provider and not re.search(r"\b(aws|amazon)\b", provider, re.IGNORECASE):
+        return None
+    readable = lambda keys: next((fields[k] for k in keys if k in fields and not looks_like_code(fields[k])), "")
+    issue, fix = readable(_TEXT_KEYS), readable(_FIX_KEYS)
+    if len(issue) < 15:
+        return None
+    shown = plain_note(issue) + (f" {plain_note(fix)}" if fix else "")
+    context = " ".join(value for key, value in fields.items()
+                       if key not in _NOISE_KEYS and len(value) < 200 and not looks_like_code(value))
+    return f"{context} {shown}", shown, "finding"
+
+
+def _passages(text: str) -> list[tuple[str, str, str]]:
+    records = _records(text)
+    if records is not None:
+        return [passage for record in records if (passage := _record_passage(record))]
+    return _prose_passages(text)
+
+
+def _prose_passages(text: str) -> list[tuple[str, str, str]]:
     """Split text into passages, each as (text to match against, plain text to show).
 
     Headings count toward matching (a section titled "S3" is about S3) but are not shown;
@@ -262,15 +325,15 @@ def _passages(text: str) -> list[tuple[str, str]]:
             if sentence:
                 shown.append(sentence)
         body = " ".join(shown)
-        if len(body) < 40 or len(_CODEY.findall(body)) > len(body) * 0.06:
+        if len(body) < 40 or looks_like_code(body):
             continue
         while len(body) > 900:
             cut = body.rfind(". ", 0, 700)
             cut = cut + 1 if cut > 200 else 700
-            passages.append((f"{heading} {body[:cut]}", body[:cut].strip()))
+            passages.append((f"{heading} {body[:cut]}", body[:cut].strip(), "tip"))
             body = body[cut:].strip()
         if len(body) >= 40:
-            passages.append((f"{heading} {body}", body))
+            passages.append((f"{heading} {body}", body, "tip"))
     return passages
 
 
@@ -288,15 +351,28 @@ def _excerpt(passage: str) -> str:
 
 def _best_risk(excerpt: str, risks: list) -> str | None:
     """The risk whose wording the excerpt shares most, so the tip can sit with that task."""
-    words = {w for w in _WORD.findall(excerpt.lower()) if len(w) > 3 and w not in _STOP}
+    words = _vocabulary(excerpt)
     best, best_score = None, 1
     for risk in risks:
-        vocabulary = {w for w in _WORD.findall(f"{risk.title} {risk.description} {risk.action} {risk.dimension}".lower())
-                      if len(w) > 3 and w not in _STOP}
+        vocabulary = _vocabulary(f"{risk.title} {risk.description} {risk.action} {risk.dimension}")
         score = len(words & vocabulary)
         if score > best_score:
             best, best_score = risk.id, score
     return best
+
+def _vocabulary(text: str) -> set[str]:
+    """Word stems (first five letters), so "publicly" meets "public" and "exposing" meets "exposure"."""
+    return {w[:5] for w in _WORD.findall(text.lower()) if len(w) > 3 and w not in _STOP}
+
+
+def _tidy_excerpt(excerpt: str, service) -> str:
+    """Drop a leading "Amazon S3:" style label, which is redundant inside that service's own card."""
+    for term in sorted(_service_terms(service.name, service.service_id), key=len, reverse=True):
+        if excerpt.lower().startswith(term) and excerpt[len(term):len(term) + 1] in {":", "-", "\u2013"}:
+            rest = excerpt[len(term) + 1:].strip()
+            return rest[:1].upper() + rest[1:] if len(rest) >= 25 else excerpt
+    return excerpt
+
 
 def _service_terms(name: str, service_id: str) -> list[str]:
     short = re.sub(r"^(amazon|aws)\s+", "", name, flags=re.IGNORECASE).strip()
@@ -305,7 +381,7 @@ def _service_terms(name: str, service_id: str) -> list[str]:
 
 
 def find_notes(result: AssessmentResult, texts: list[tuple[str, str]]) -> dict[str, list[DatasetNote]]:
-    corpus = [(dataset, shown, match.lower()) for dataset, text in texts for match, shown in _passages(text)]
+    corpus = [(dataset, shown, match.lower(), kind) for dataset, text in texts for match, shown, kind in _passages(text)]
     notes: dict[str, list[DatasetNote]] = {}
     for service in result.recommendations:
         patterns = [re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])") for term in _service_terms(service.name, service.service_id)]
@@ -313,29 +389,37 @@ def find_notes(result: AssessmentResult, texts: list[tuple[str, str]]) -> dict[s
         keywords = {w for risk in focus for w in _WORD.findall((risk.title + " " + risk.dimension).lower())
                     if len(w) > 3 and w not in _STOP}
         scored = []
-        for index, (dataset, passage, lower) in enumerate(corpus):
+        for index, (dataset, passage, lower, kind) in enumerate(corpus):
             mentions = sum(len(p.findall(lower)) for p in patterns)
             if not mentions:
                 continue
             words = set(_WORD.findall(lower))
             score = min(mentions, 3) * 2 + len(keywords & words) + (2 if "misconfig" in lower else 0)
-            scored.append((-score, index, dataset, passage))
+            scored.append((-score, index, dataset, passage, kind))
         scored.sort()
-        picked, seen = [], set()
-        for _, _, dataset, passage in scored:
-            excerpt = _excerpt(passage)
-            # A leading "Amazon S3:" label is redundant inside that service's own card.
-            for term in sorted(_service_terms(service.name, service.service_id), key=len, reverse=True):
-                if excerpt.lower().startswith(term) and excerpt[len(term):len(term) + 1] in {":", "-", "\u2013"}:
-                    rest = excerpt[len(term) + 1:].strip()
-                    excerpt = rest[:1].upper() + rest[1:] if len(rest) >= 25 else excerpt
-                    break
-            if excerpt in seen:
-                continue
-            seen.add(excerpt)
-            picked.append(DatasetNote(dataset=dataset[:200], excerpt=excerpt, risk_id=_best_risk(excerpt, service.risks)))
+        candidates = [(dataset, passage, kind) for _, _, dataset, passage, kind in scored]
+        picked: list[DatasetNote] = []
+        used: set[str] = set()
+
+        def take(dataset: str, passage: str, kind: str, risk_id: str | None) -> None:
+            excerpt = _tidy_excerpt(_excerpt(passage), service)
+            if excerpt not in used and len(picked) < NOTES_PER_SERVICE:
+                used.add(excerpt)
+                picked.append(DatasetNote(dataset=dataset[:200], excerpt=excerpt, kind=kind, risk_id=risk_id))
+
+        # First give each open task (gaps first) the passage that speaks to it most directly ...
+        for risk in sorted(focus, key=lambda r: (r.status != "gap", {"high": 0, "medium": 1, "low": 2}[r.severity])):
+            vocabulary = _vocabulary(f"{risk.title} {risk.description} {risk.action}")
+            best = max(((len(_vocabulary(passage) & vocabulary), -i) for i, (_, passage, _) in enumerate(candidates)
+                        if _tidy_excerpt(_excerpt(passage), service) not in used), default=(0, 0))
+            if best[0] >= 2:
+                dataset, passage, kind = candidates[-best[1]]
+                take(dataset, passage, kind, risk.id)
+        # ... then fill up with the strongest remaining matches for the service.
+        for dataset, passage, kind in candidates:
             if len(picked) == NOTES_PER_SERVICE:
                 break
+            take(dataset, passage, kind, _best_risk(passage, service.risks))
         if picked:
             notes[service.service_id] = picked
     return notes

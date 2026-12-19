@@ -46,6 +46,11 @@ def _inline(value: object) -> str:
     return re.sub(r"([\\`*_{}\[\]()#+.!|~\-])", r"\\\1", escaped)
 
 
+def _note_label(note) -> str:
+    """Known misconfigurations from structured datasets read as things to watch for; prose reads as advice."""
+    return "Watch for" if note.kind == "finding" else "Also check"
+
+
 def _plain(value: object) -> str:
     """Keep plain-text labels on one line without terminal control characters."""
     return " ".join("".join(c for c in str(value) if c.isprintable() or c.isspace()).split())
@@ -234,7 +239,7 @@ class AdvisoryReport:
             if service.risks:
                 for risk in service.risks:
                     block = self._markdown_risk(risk)
-                    tips = [f"- **Also check:** {_inline(note.excerpt)}" for note in notes if note.risk_id == risk.id]
+                    tips = [f"- **{_note_label(note)}:** {_inline(note.excerpt)}" for note in notes if note.risk_id == risk.id]
                     lines.extend(block[:-1] + tips + block[-1:])
             else:
                 lines.extend(["No technical risk entries were returned. This is not a finding that the service is secure.", ""])
@@ -320,7 +325,7 @@ class AdvisoryReport:
                     lines.append("  Mapping unavailable; requires expert review.")
                 url = _documentation_url(risk.aws_doc_url) or "Documentation URL unavailable; verify with an AWS expert"
                 lines.append(f"AWS documentation reference: {url}")
-                lines.extend(f"Also check: {_plain(note.excerpt)}" for note in notes if note.risk_id == risk.id)
+                lines.extend(f"{_note_label(note)}: {_plain(note.excerpt)}" for note in notes if note.risk_id == risk.id)
             if not service.risks:
                 lines.append("No risk entries returned; this is not a finding that the service is secure.")
         lines.extend(["", "ASSESSMENT LIMITATIONS AND UNCERTAINTY"])

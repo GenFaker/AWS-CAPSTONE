@@ -68,11 +68,21 @@ def plain_note(text: str) -> str:
     return text
 
 
+def looks_like_code(text: str) -> bool:
+    """True for JSON, policy documents, commands and other text that is not readable advice."""
+    return len(re.findall(r"[{}\[\]<>=;\"\\$]", text)) > len(text) * 0.06
+
+
 class DatasetNote(DomainModel):
-    """Guidance drawn from an admin's knowledge dataset, shown as plain advisory text."""
+    """Guidance drawn from an admin's knowledge dataset, shown as plain advisory text.
+
+    kind "tip" is advice written as prose; kind "finding" is a known misconfiguration taken
+    from a structured record (JSON, JSONL or CSV), shown as something to watch for.
+    """
     dataset: str = Field(max_length=200)
     excerpt: str = Field(max_length=600)
     risk_id: str | None = Field(default=None, max_length=128)
+    kind: Literal["tip", "finding"] = "tip"
 
     @field_validator("excerpt")
     @classmethod
@@ -105,6 +115,13 @@ class AssessmentResult(DomainModel):
     assessed_categories: list[str] = Field(default_factory=list)
     excluded_categories: list[str] = Field(default_factory=list)
     dataset_notes: dict[str, list[DatasetNote]] = Field(default_factory=dict)
+
+    @field_validator("dataset_notes")
+    @classmethod
+    def _readable_notes(cls, value: dict[str, list[DatasetNote]]) -> dict[str, list[DatasetNote]]:
+        """Drop raw code or JSON that older advisories may have stored as a note."""
+        kept = {service: [note for note in notes if not looks_like_code(note.excerpt)] for service, notes in value.items()}
+        return {service: notes for service, notes in kept.items() if notes}
 
 class ProviderSettings(DomainModel):
     provider: Literal["mock", "groq", "claude"] = "mock"
