@@ -1,4 +1,4 @@
-/* Home page: the hosting explorer tabs (click or arrow keys) and its secure-step checklists. */
+/* Home page: the hosting explorer tabs (click or arrow keys) and the How it works tour. */
 'use strict';
 
 (() => {
@@ -25,19 +25,6 @@
     });
   });
   if (tabs.length) select(tabs[0]);
-
-  // Harden it: ticking the first secure steps fills that panel's meter.
-  $$('.harden').forEach(box => {
-    const boxes = $$('input[type="checkbox"]', box);
-    const update = () => {
-      const done = boxes.filter(input => input.checked).length;
-      $('[data-done]', box).textContent = done;
-      $('.harden-meter i', box).style.setProperty('--p', done / boxes.length);
-      box.classList.toggle('complete', done === boxes.length);
-    };
-    box.addEventListener('change', update);
-    update();
-  });
 
   // How it works: a tour that advances when the active stop's progress bar fills (a CSS animation),
   // pauses while the pointer or focus is on it, and lets visitors jump to any stop.

@@ -50,79 +50,76 @@
       <section class="section reveal" id="hosting">
         <span class="eyebrow">// 01 · architecture</span>
         <h2>Choose how to host</h2>
-        <p class="section-lead">Pick a shape for your site. Watch a request travel through it, then tick off the first secure steps.</p>
+        <p class="section-lead">Pick a shape for your site and follow a request from the visitor to your data. Each layer shows the one guard it needs.</p>
         <div class="explorer">
-          <div class="explorer-tabs" role="tablist" aria-label="Hosting approaches" aria-orientation="vertical">
-            <button type="button" role="tab" id="tab-static" aria-controls="arch-static" aria-selected="true"><span class="tab-cmd">host --static</span><strong>Static site</strong><small>Portfolio, landing page or docs</small><span class="tab-level" aria-label="Simplest setup"><i></i></span></button>
-            <button type="button" role="tab" id="tab-serverless" aria-controls="arch-serverless" aria-selected="false"><span class="tab-cmd">host --serverless</span><strong>Serverless web app</strong><small>Forms, accounts or app data</small><span class="tab-level" aria-label="Moderate setup"><i></i><i></i></span></button>
-            <button type="button" role="tab" id="tab-server" aria-controls="arch-server" aria-selected="false"><span class="tab-cmd">host --server</span><strong>Site with a web server</strong><small>Custom runtime or persistent backend</small><span class="tab-level" aria-label="Most involved setup"><i></i><i></i><i></i></span></button>
+          <div class="explorer-tabs" role="tablist" aria-label="Hosting approaches">
+            <button type="button" role="tab" id="tab-static" aria-controls="arch-static" aria-selected="true"><span class="sw-mark" aria-hidden="true">A</span><span class="sw-text"><strong>Static site</strong><small>Portfolio, landing page or docs</small></span></button>
+            <button type="button" role="tab" id="tab-serverless" aria-controls="arch-serverless" aria-selected="false"><span class="sw-mark" aria-hidden="true">B</span><span class="sw-text"><strong>Serverless web app</strong><small>Forms, accounts or app data</small></span></button>
+            <button type="button" role="tab" id="tab-server" aria-controls="arch-server" aria-selected="false"><span class="sw-mark" aria-hidden="true">C</span><span class="sw-text"><strong>Site with a web server</strong><small>Custom runtime or persistent backend</small></span></button>
           </div>
           <div class="explorer-stage">
           <div class="arch" role="tabpanel" id="arch-static" aria-labelledby="tab-static">
-            <div class="diagram">
-              <div class="d-actor"><span class="glyph glyph-user" aria-hidden="true"></span><strong>Visitor</strong><small>Browser</small></div>
-              <div class="d-cloud">
-                <span class="d-cloud-label">AWS Cloud</span>
-                <ol class="flow" aria-label="Request path">
-                  <li class="hop cat-net"><span class="glyph">CF</span><strong>CloudFront</strong><small>HTTPS edge</small></li>
-                  <li class="hop cat-storage"><span class="glyph">S3</span><strong>Amazon S3</strong><small>Private bucket</small></li>
-                </ol>
-              </div>
-            </div>
-            <div class="harden">
-              <div class="harden-head"><span class="arch-label">// harden it</span><span class="harden-score"><b data-done>0</b> / 3 secured</span></div>
-              <span class="harden-meter" aria-hidden="true"><i></i></span>
-              <ol class="arch-steps">
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Upload built files to a private S3 bucket with Block Public Access on.</span></label></li>
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Serve them through CloudFront over HTTPS with Origin Access Control. <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/getting-started-secure-static-website-cloudformation-template.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></span></label></li>
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">For a custom domain, request the ACM certificate in US East (N. Virginia). <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/getting-started-cloudfront-overview.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></span></label></li>
+            <div class="stack-wrap">
+              <span class="stack-label">Request path &middot; 2 AWS services</span>
+              <ol class="stack" aria-label="Request path, from the visitor to your data">
+                <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
+                <li class="layer cat-net"><span class="glyph" aria-hidden="true">CF</span><span class="layer-body"><strong>CloudFront</strong><small>Serves your pages over HTTPS from the nearest edge.</small></span><span class="guard">HTTPS only</span></li>
+                <li class="layer cat-storage"><span class="glyph" aria-hidden="true">S3</span><span class="layer-body"><strong>Amazon S3</strong><small>Holds the built files. Only CloudFront can read them.</small></span><span class="guard">Block Public Access</span></li>
               </ol>
             </div>
+            <aside class="spec" aria-label="Static site at a glance">
+              <span class="spec-title">At a glance</span>
+              <dl>
+                <div><dt>Best for</dt><dd>Sites that are the same for every visitor: portfolios, landing pages, documentation.</dd></div>
+                <div><dt>You manage</dt><dd>Your files and the bucket and distribution settings. No servers to patch.</dd></div>
+                <div><dt>Setup effort</dt><dd><span class="effort" aria-hidden="true"><i class="on"></i><i></i><i></i></span>Low</dd></div>
+              </dl>
+              <span class="spec-title">AWS guides</span>
+              <ul class="spec-links"><li><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/getting-started-secure-static-website-cloudformation-template.html" target="_blank" rel="noopener noreferrer">Secure static website &nearr;</a></li><li><a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/getting-started-cloudfront-overview.html" target="_blank" rel="noopener noreferrer">Custom domain with HTTPS &nearr;</a></li></ul>
+            </aside>
           </div>
           <div class="arch" role="tabpanel" id="arch-serverless" aria-labelledby="tab-serverless" hidden>
-            <div class="diagram">
-              <div class="d-actor"><span class="glyph glyph-user" aria-hidden="true"></span><strong>Visitor</strong><small>Browser</small></div>
-              <div class="d-cloud">
-                <span class="d-cloud-label">AWS Cloud</span>
-                <ol class="flow" aria-label="Request path">
-                  <li class="hop cat-net"><span class="glyph">CF</span><strong>Website</strong><small>CloudFront + S3</small></li>
-                  <li class="hop cat-app"><span class="glyph">API</span><strong>API Gateway</strong><small>Authorizer</small></li>
-                  <li class="hop cat-compute"><span class="glyph">&lambda;</span><strong>Lambda</strong><small>Your code</small></li>
-                  <li class="hop cat-db"><span class="glyph">DDB</span><strong>DynamoDB</strong><small>App data</small></li>
-                </ol>
-              </div>
-            </div>
-            <div class="harden">
-              <div class="harden-head"><span class="arch-label">// harden it</span><span class="harden-score"><b data-done>0</b> / 3 secured</span></div>
-              <span class="harden-meter" aria-hidden="true"><i></i></span>
-              <ol class="arch-steps">
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Publish the frontend with CloudFront over a private S3 bucket.</span></label></li>
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Put an authorizer on routes that need sign-in and scope each function's permissions. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></span></label></li>
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Turn on API access logs and keep credentials out of them. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></span></label></li>
+            <div class="stack-wrap">
+              <span class="stack-label">Request path &middot; 4 AWS services</span>
+              <ol class="stack" aria-label="Request path, from the visitor to your data">
+                <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
+                <li class="layer cat-net"><span class="glyph" aria-hidden="true">CF</span><span class="layer-body"><strong>CloudFront + S3</strong><small>Delivers the frontend from a private bucket.</small></span><span class="guard">Private origin</span></li>
+                <li class="layer cat-app"><span class="glyph" aria-hidden="true">API</span><span class="layer-body"><strong>API Gateway</strong><small>Receives each request and checks who is signed in.</small></span><span class="guard">Authorizer on routes</span></li>
+                <li class="layer cat-compute"><span class="glyph" aria-hidden="true">&lambda;</span><span class="layer-body"><strong>AWS Lambda</strong><small>Runs your code only when a request arrives.</small></span><span class="guard">Least-privilege role</span></li>
+                <li class="layer cat-db"><span class="glyph" aria-hidden="true">DDB</span><span class="layer-body"><strong>DynamoDB</strong><small>Stores app data such as users and form entries.</small></span><span class="guard">Encrypted at rest</span></li>
               </ol>
             </div>
+            <aside class="spec" aria-label="Serverless web app at a glance">
+              <span class="spec-title">At a glance</span>
+              <dl>
+                <div><dt>Best for</dt><dd>Apps with sign-in, forms or saved data that should scale without servers.</dd></div>
+                <div><dt>You manage</dt><dd>Your functions, their permissions and the API routes. AWS runs the servers.</dd></div>
+                <div><dt>Setup effort</dt><dd><span class="effort" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>Medium</dd></div>
+              </dl>
+              <span class="spec-title">AWS guides</span>
+              <ul class="spec-links"><li><a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html" target="_blank" rel="noopener noreferrer">Protect routes with an authorizer &nearr;</a></li><li><a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html" target="_blank" rel="noopener noreferrer">Turn on API access logs &nearr;</a></li></ul>
+            </aside>
           </div>
           <div class="arch" role="tabpanel" id="arch-server" aria-labelledby="tab-server" hidden>
-            <div class="diagram">
-              <div class="d-actor"><span class="glyph glyph-user" aria-hidden="true"></span><strong>Visitor</strong><small>Browser</small></div>
-              <div class="d-cloud">
-                <span class="d-cloud-label">AWS Cloud</span>
-                <ol class="flow" aria-label="Request path">
-                  <li class="hop cat-net"><span class="glyph">ALB</span><strong>Load Balancer</strong><small>HTTPS</small></li>
-                  <li class="hop cat-compute"><span class="glyph">EC2</span><strong>Amazon EC2</strong><small>Web server</small></li>
-                  <li class="hop cat-db"><span class="glyph">RDS</span><strong>Amazon RDS</strong><small>Private subnet</small></li>
-                </ol>
-              </div>
-            </div>
-            <div class="harden">
-              <div class="harden-head"><span class="arch-label">// harden it</span><span class="harden-score"><b data-done>0</b> / 3 secured</span></div>
-              <span class="harden-meter" aria-hidden="true"><i></i></span>
-              <ol class="arch-steps">
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Terminate HTTPS on an Application Load Balancer in front of EC2.</span></label></li>
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Allow app traffic only from the load balancer's security group. <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></span></label></li>
-              <li><label><input type="checkbox"><span class="tick" aria-hidden="true"></span><span class="step-text">Keep RDS in private subnets with public access off. <a href="https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/security-public-private.html" target="_blank" rel="noopener noreferrer">AWS guide &nearr;</a></span></label></li>
+            <div class="stack-wrap">
+              <span class="stack-label">Request path &middot; 3 AWS services</span>
+              <ol class="stack" aria-label="Request path, from the visitor to your data">
+                <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
+                <li class="layer cat-net"><span class="glyph" aria-hidden="true">ALB</span><span class="layer-body"><strong>Load Balancer</strong><small>Ends HTTPS and spreads traffic across servers.</small></span><span class="guard">TLS certificate</span></li>
+                <li class="layer cat-compute"><span class="glyph" aria-hidden="true">EC2</span><span class="layer-body"><strong>Amazon EC2</strong><small>Runs your web server and application code.</small></span><span class="guard">Traffic from ALB only</span></li>
+                <li class="layer cat-db"><span class="glyph" aria-hidden="true">RDS</span><span class="layer-body"><strong>Amazon RDS</strong><small>A managed database kept out of the internet.</small></span><span class="guard">Private subnet</span></li>
               </ol>
             </div>
+            <aside class="spec" aria-label="Site with a web server at a glance">
+              <span class="spec-title">At a glance</span>
+              <dl>
+                <div><dt>Best for</dt><dd>Apps that need a long-running process, a custom runtime or full server control.</dd></div>
+                <div><dt>You manage</dt><dd>The operating system, patches, scaling and network rules, as well as your code.</dd></div>
+                <div><dt>Setup effort</dt><dd><span class="effort" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>High</dd></div>
+              </dl>
+              <span class="spec-title">AWS guides</span>
+              <ul class="spec-links"><li><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html" target="_blank" rel="noopener noreferrer">Lock app traffic to the load balancer &nearr;</a></li><li><a href="https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/security-public-private.html" target="_blank" rel="noopener noreferrer">Keep RDS private &nearr;</a></li></ul>
+            </aside>
           </div>
           </div>
         </div>
