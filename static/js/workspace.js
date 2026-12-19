@@ -693,9 +693,20 @@ async function renderReport(id) {
   // short "Good to know" list for the service.
   const notesFor = service => report.dataset_notes?.[service.service_id] || [];
   const riskIds = service => new Set(service.risks.map(r => r.id));
-  const services = report.recommendations.map(service => `<section class="card service">
-      <div class="card-head"><div><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
-        <p>${esc(service.reason)}</p></div></div>
+  const svcId = service => `svc-${String(service.service_id).replace(/[^a-z0-9_-]/gi, '')}`;
+  const open = service => service.risks.filter(r => r.status === 'gap' || r.status === 'unresolved').length;
+  const many = report.recommendations.length > 1;
+  // With several services, each one can be minimized to its header so the reader can focus on a priority first.
+  const serviceBar = many ? `<div class="svc-bar" role="group" aria-label="Show or minimize services">
+      <span class="svc-bar-label">Services</span>
+      ${report.recommendations.map(service => `<button type="button" class="svc-chip" data-svc-chip="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-pressed="true"><span class="svc-dot" aria-hidden="true"></span>${esc(service.name)}${open(service) ? `<span class="svc-open">${open(service)}</span>` : ''}</button>`).join('')}
+      <span class="svc-bar-actions"><button type="button" class="svc-act" data-svc-all="show">Show all</button><button type="button" class="svc-act" data-svc-all="min">Minimize all</button></span>
+    </div>` : '';
+  const services = report.recommendations.map(service => `<section class="card service" id="${svcId(service)}">
+      <div class="card-head"><div class="grow"><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
+        <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} tasks${open(service) ? ` · ${open(service)} to fix first` : ''} · minimized</p></div>
+        ${many ? `<button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="true"><span class="chev" aria-hidden="true"></span><span data-label>Minimize</span></button>` : ''}</div>
+      <div class="svc-body" id="${svcId(service)}-body">
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
         return `<details class="risk" id="${riskAnchor(service, risk)}"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
@@ -707,6 +718,7 @@ async function renderReport(id) {
       }).join('')}
       ${report.ai_explanations?.[service.service_id] ? `<div class="note"><strong>${remote ? 'AI explanation (not reviewed by an expert)' : 'Explanation'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}
       ${(general => general.length ? `<div class="good-to-know"><strong>Good to know</strong><ul>${general.map(note => `<li>${esc(note.excerpt)}</li>`).join('')}</ul></div>` : '')(notesFor(service).filter(note => !riskIds(service).has(note.risk_id)))}
+      </div>
     </section>`).join('');
 
   view().innerHTML = assessmentRoute(3, { assessmentId }, 'Your advisory') + `<a href="#/a/${esc(assessmentId)}">&larr; Back to assessment</a>
@@ -722,14 +734,31 @@ async function renderReport(id) {
     <div class="stack">
       ${concerns.length ? `<div class="alert alert-warn"><strong>Clarify these requirements</strong><ul class="plain-list">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? actionPlan(report) + '<h2 class="details-title" id="details" tabindex="-1">Details by service</h2>' : ''}
+      ${report.recommendations.length ? actionPlan(report) + '<h2 class="details-title" id="details" tabindex="-1">Details by service</h2>' + serviceBar : ''}
       ${services || '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
   initPlan(report);
+  initServiceBar();
+}
 
+function initServiceBar() {
+  const setOpen = (id, open) => {
+    const card = document.getElementById(id);
+    if (!card) return;
+    card.classList.toggle('minimized', !open);
+    $(`#${id}-body`).hidden = !open;
+    const button = $(`[data-svc-min="${id}"]`);
+    if (button) { button.setAttribute('aria-expanded', String(open)); $('[data-label]', button).textContent = open ? 'Minimize' : 'Expand'; }
+    $(`[data-svc-chip="${id}"]`)?.setAttribute('aria-pressed', String(open));
+  };
+  const isOpen = id => !document.getElementById(id)?.classList.contains('minimized');
+  $$('[data-svc-chip]').forEach(chip => chip.addEventListener('click', () => setOpen(chip.dataset.svcChip, !isOpen(chip.dataset.svcChip))));
+  $$('[data-svc-min]').forEach(button => button.addEventListener('click', () => setOpen(button.dataset.svcMin, !isOpen(button.dataset.svcMin))));
+  $$('[data-svc-all]').forEach(button => button.addEventListener('click', () =>
+    $$('[data-svc-chip]').forEach(chip => setOpen(chip.dataset.svcChip, button.dataset.svcAll === 'show'))));
 }
 
 async function exportReport(id, format) {
