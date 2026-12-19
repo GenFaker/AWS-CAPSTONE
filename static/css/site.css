@@ -370,8 +370,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 .svc-menu:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
 .svc-menu:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .svc-menu[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
-.dots { display: flex; gap: 3px; }
-.dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.dots { display: block; fill: currentColor; }
 .svc-bar[hidden] { display: none; }
 .svc-bar:not([hidden]) { animation: hop-in .25s ease-out both; }
 .svc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
