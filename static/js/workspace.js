@@ -697,7 +697,7 @@ async function renderReport(id) {
   const open = service => service.risks.filter(r => r.status === 'gap' || r.status === 'unresolved').length;
   const many = report.recommendations.length > 1;
   // With several services, each one can be minimized to its header so the reader can focus on a priority first.
-  const serviceBar = many ? `<div class="svc-bar" role="group" aria-label="Show or minimize services">
+  const serviceBar = many ? `<div class="svc-bar" id="svc-bar" role="group" aria-label="Show or minimize services" hidden>
       <span class="svc-bar-label">Services</span>
       ${report.recommendations.map(service => `<button type="button" class="svc-chip" data-svc-chip="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-pressed="true"><span class="svc-dot" aria-hidden="true"></span>${esc(service.name)}${open(service) ? `<span class="svc-open">${open(service)}</span>` : ''}</button>`).join('')}
       <span class="svc-bar-actions"><button type="button" class="svc-act" data-svc-all="show">Show all</button><button type="button" class="svc-act" data-svc-all="min">Minimize all</button></span>
@@ -734,7 +734,7 @@ async function renderReport(id) {
     <div class="stack">
       ${concerns.length ? `<div class="alert alert-warn"><strong>Clarify these requirements</strong><ul class="plain-list">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? actionPlan(report) + '<h2 class="details-title" id="details" tabindex="-1">Details by service</h2>' + serviceBar : ''}
+      ${report.recommendations.length ? actionPlan(report) + `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2>${many ? '<button type="button" class="svc-menu" data-svc-menu aria-controls="svc-bar" aria-expanded="false" aria-label="Show or minimize services" title="Show or minimize services"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>' : ''}</div>` + serviceBar : ''}
       ${services || '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
@@ -745,6 +745,13 @@ async function renderReport(id) {
 }
 
 function initServiceBar() {
+  // The services bar stays folded behind a menu button next to the heading until it is asked for.
+  const menu = $('[data-svc-menu]');
+  menu?.addEventListener('click', () => {
+    const open = menu.getAttribute('aria-expanded') !== 'true';
+    menu.setAttribute('aria-expanded', String(open));
+    $('#svc-bar').hidden = !open;
+  });
   const setOpen = (id, open) => {
     const card = document.getElementById(id);
     if (!card) return;

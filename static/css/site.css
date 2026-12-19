@@ -364,6 +364,19 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 .service + .service { margin-top: 16px; }
 .service .card-head p { color: var(--muted); font-size: 14px; margin-top: 2px; }
 /* Details by service: chips to minimize services, and a compact header while minimized */
+.details-head { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.details-head .details-title { margin: 0; }
+.svc-menu { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border-strong); background: transparent; color: var(--muted); cursor: pointer; transition: border-color .15s, color .15s, background-color .15s; }
+.svc-menu:hover { color: var(--text); border-color: var(--accent); }
+.svc-menu:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.svc-menu[aria-expanded="true"] { background: var(--accent-soft); border-color: rgba(255, 153, 0, .5); color: var(--accent); }
+.burger { position: relative; display: grid; gap: 3px; width: 16px; }
+.burger i { display: block; height: 2px; border-radius: 2px; background: currentColor; transition: transform .2s, opacity .2s; }
+.svc-menu[aria-expanded="true"] .burger i:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+.svc-menu[aria-expanded="true"] .burger i:nth-child(2) { opacity: 0; }
+.svc-menu[aria-expanded="true"] .burger i:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+.svc-bar[hidden] { display: none; }
+.svc-bar:not([hidden]) { animation: hop-in .25s ease-out both; }
 .svc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .svc-bar-label { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-right: 4px; }
 .svc-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--muted); font: 600 13px/1 var(--font); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
