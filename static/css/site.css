@@ -154,6 +154,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .badge-blue { background: rgba(108, 184, 255, .12); color: #8ccaff; border-color: rgba(108, 184, 255, .35); }
 .badge-red { background: var(--danger-soft); color: var(--danger); border-color: rgba(255, 107, 107, .35); }
 .badge-amber { background: var(--warn-soft); color: var(--warn); border-color: rgba(255, 182, 72, .35); }
+.badge-watch { background: var(--teal-soft); color: var(--teal-deep); border-color: rgba(45, 212, 191, .35); }
 .badge-green { background: var(--ok-soft); color: var(--ok); border-color: rgba(52, 211, 153, .35); }
 
 /* Tables */
@@ -461,6 +462,7 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .gtask .sev { margin-top: 5px; }
 .gtask strong { display: block; font-size: 14px; font-weight: 600; }
 .gtask small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.gtask .gwatch { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 6px; padding: 5px 8px; border-radius: 6px; background: var(--teal-soft); color: var(--teal-deep); font-size: 12px; line-height: 1.4; }
 .gtask .go { color: var(--faint); font-weight: 700; transition: transform .15s, color .15s; }
 .gtask:hover, .gtask:focus-visible { border-color: var(--tone); transform: translateX(2px); }
 .gtask:hover .go { color: var(--accent); transform: translateX(3px); }

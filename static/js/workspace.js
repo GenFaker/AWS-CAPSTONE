@@ -440,7 +440,10 @@ function planStages(report) {
   ].map(stage => ({ ...stage, tasks: stage.branches.flatMap(b => b.risks) })).filter(stage => stage.tasks.length);
 }
 
-function stepGraph(stage, number) {
+/* Dataset knowledge linked to a task: shown on the task itself so it is seen without opening anything. */
+const watchFor = (notes, service, risk) => (notes?.[service.service_id] || []).filter(note => note.risk_id === risk.id);
+
+function stepGraph(stage, number, notes) {
   const root = `step-${number}`;
   const svc = service => `${root}-${service.service_id}`;
   return `<div class="guide-step">
@@ -453,7 +456,7 @@ function stepGraph(stage, number) {
       <div class="g-rows">${stage.branches.map(({ service, risks }) => `<div class="g-row">
         <button type="button" class="gnode gsvc" id="${svc(service)}" data-from="${root}" aria-expanded="false" aria-controls="${svc(service)}-tasks"><span class="twisty" aria-hidden="true"></span><strong>${esc(service.name)}</strong><span class="n">${risks.length}</span></button>
         <div class="g-tasks" id="${svc(service)}-tasks" hidden>${risks.map(risk => `<button type="button" class="gnode gtask" data-from="${svc(service)}" data-risk="${riskAnchor(service, risk)}">
-          <span class="sev sev-${esc(risk.severity)}"></span><span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small></span><span class="go" aria-hidden="true">&rarr;</span></button>`).join('')}</div>
+          <span class="sev sev-${esc(risk.severity)}"></span><span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small>${watchFor(notes, service, risk).slice(0, 1).map(note => `<span class="gwatch">${note.kind === 'finding' ? 'Watch for' : 'Also check'}: ${esc(note.excerpt)}</span>`).join('')}</span><span class="go" aria-hidden="true">&rarr;</span></button>`).join('')}</div>
       </div>`).join('')}</div>
     </div></div>`;
 }
@@ -468,7 +471,7 @@ function actionPlan(report) {
         <button type="button" class="plan-btn" data-plan-toggle aria-controls="plan-guide" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show the steps</span></button>
         <button type="button" class="plan-btn plan-skip" data-plan-skip>Go to details by service <span aria-hidden="true">&darr;</span></button>
       </div>` : ''}</div>
-    <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1)).join('')}</div>
+    <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1, report.dataset_notes)).join('')}</div>
     <p class="plan-foot">This advisory is final. For a separate change, start a new assessment.</p>
   </section>`;
 }
@@ -690,7 +693,7 @@ async function renderReport(id) {
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
         return `<details class="risk" id="${riskAnchor(service, risk)}"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
-          <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc(risk.severity)} priority</span></summary>
+          <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc(risk.severity)} priority</span>${(count => count ? `<span class="badge badge-watch">${count} to watch</span>` : '')(watchFor(report.dataset_notes, service, risk).length)}</summary>
           <div class="risk-body"><p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>
           ${notesFor(service).filter(note => note.risk_id === risk.id).map(note => `<p><strong>${note.kind === 'finding' ? 'Watch for' : 'Also check'}:</strong> ${esc(note.excerpt)}</p>`).join('')}
           <div class="links"><a href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">AWS documentation &nearr;</a>${risk.frameworks.map(f =>
