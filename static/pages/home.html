@@ -61,7 +61,7 @@
           <div class="arch" role="tabpanel" id="arch-static" aria-labelledby="tab-static">
             <div class="stack-wrap">
               <span class="stack-label">Request path &middot; 2 AWS services</span>
-              <ol class="stack" aria-label="Request path, from the visitor to your data">
+              <ol class="hpath" aria-label="Request path, from the visitor to your data">
                 <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
                 <li class="layer cat-net"><span class="glyph" aria-hidden="true">CF</span><span class="layer-body"><strong>CloudFront</strong><small>Serves your pages over HTTPS from the nearest edge.</small></span><span class="guard">HTTPS only</span></li>
                 <li class="layer cat-storage"><span class="glyph" aria-hidden="true">S3</span><span class="layer-body"><strong>Amazon S3</strong><small>Holds the built files. Only CloudFront can read them.</small></span><span class="guard">Block Public Access</span></li>
@@ -81,7 +81,7 @@
           <div class="arch" role="tabpanel" id="arch-serverless" aria-labelledby="tab-serverless" hidden>
             <div class="stack-wrap">
               <span class="stack-label">Request path &middot; 4 AWS services</span>
-              <ol class="stack" aria-label="Request path, from the visitor to your data">
+              <ol class="hpath" aria-label="Request path, from the visitor to your data">
                 <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
                 <li class="layer cat-net"><span class="glyph" aria-hidden="true">CF</span><span class="layer-body"><strong>CloudFront + S3</strong><small>Delivers the frontend from a private bucket.</small></span><span class="guard">Private origin</span></li>
                 <li class="layer cat-app"><span class="glyph" aria-hidden="true">API</span><span class="layer-body"><strong>API Gateway</strong><small>Receives each request and checks who is signed in.</small></span><span class="guard">Authorizer on routes</span></li>
@@ -103,7 +103,7 @@
           <div class="arch" role="tabpanel" id="arch-server" aria-labelledby="tab-server" hidden>
             <div class="stack-wrap">
               <span class="stack-label">Request path &middot; 3 AWS services</span>
-              <ol class="stack" aria-label="Request path, from the visitor to your data">
+              <ol class="hpath" aria-label="Request path, from the visitor to your data">
                 <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
                 <li class="layer cat-net"><span class="glyph" aria-hidden="true">ALB</span><span class="layer-body"><strong>Load Balancer</strong><small>Ends HTTPS and spreads traffic across servers.</small></span><span class="guard">TLS certificate</span></li>
                 <li class="layer cat-compute"><span class="glyph" aria-hidden="true">EC2</span><span class="layer-body"><strong>Amazon EC2</strong><small>Runs your web server and application code.</small></span><span class="guard">Traffic from ALB only</span></li>

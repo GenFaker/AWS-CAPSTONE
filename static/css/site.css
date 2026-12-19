@@ -576,9 +576,9 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 .stack-label { margin-bottom: 14px; }
 
 /* The request path: layers stacked top to bottom, joined by a wire a packet runs down */
-.stack { --icon: 42px; position: relative; display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
-.stack::before { content: ""; position: absolute; z-index: 0; left: calc(14px + var(--icon) / 2 - 1px); top: 30px; bottom: 30px; width: 2px; background: repeating-linear-gradient(180deg, rgba(255, 153, 0, .75) 0 7px, transparent 7px 13px); animation: wire-v 1.1s linear infinite; }
-.stack::after { content: ""; position: absolute; z-index: 2; left: calc(14px + var(--icon) / 2 - 5px); top: 30px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 153, 0, .35), 0 0 18px 5px rgba(255, 153, 0, .55); animation: packet-v 3.2s cubic-bezier(.55, 0, .45, 1) infinite; }
+.hpath { --icon: 42px; position: relative; display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.hpath::before { content: ""; position: absolute; z-index: 0; left: calc(14px + var(--icon) / 2 - 1px); top: 30px; bottom: 30px; width: 2px; background: repeating-linear-gradient(180deg, rgba(255, 153, 0, .75) 0 7px, transparent 7px 13px); animation: wire-v 1.1s linear infinite; }
+.hpath::after { content: ""; position: absolute; z-index: 2; left: calc(14px + var(--icon) / 2 - 5px); top: 30px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 153, 0, .35), 0 0 18px 5px rgba(255, 153, 0, .55); animation: packet-v 3.2s cubic-bezier(.55, 0, .45, 1) infinite; }
 @keyframes wire-v { to { background-position: 0 13px; } }
 @keyframes packet-v { 0% { top: 30px; opacity: 0; } 8%, 88% { opacity: 1; } 100% { top: calc(100% - 40px); opacity: 0; } }
 .layer { position: relative; z-index: 1; display: grid; grid-template-columns: var(--icon) 1fr auto; align-items: center; gap: 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); transition: border-color .2s, transform .2s; }
@@ -615,7 +615,7 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 .effort i { width: 18px; height: 6px; border-radius: 3px; background: rgba(148, 178, 214, .18); }
 .effort i.on { background: var(--accent); }
 .spec-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; }
-@media (prefers-reduced-motion: reduce) { .stack::after { display: none; } .stack::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hpath::after { display: none; } .hpath::before { animation: none; } }
 /* How it works (home): a product tour that plays like a short video, with a scrubber of four stops */
 .tour { border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow-lg); }
 .tour-window { margin: 22px 22px 0; border: 1px solid var(--border-strong); border-bottom: 0; border-radius: 12px 12px 0 0; overflow: hidden; background: var(--ink); }
@@ -746,7 +746,7 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 }
 @media (max-width: 640px) {
   .explorer-tabs { grid-template-columns: 1fr; }
-  .stack { --icon: 36px; }
+  .hpath { --icon: 36px; }
   .glyph { border-radius: 9px; font-size: 10.5px; }
   .layer { grid-template-columns: var(--icon) 1fr; }
   .guard { grid-column: 2; justify-self: start; }
