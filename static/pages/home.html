@@ -131,14 +131,49 @@
       <section class="section reveal">
         <span class="eyebrow">// 02 · your route</span>
         <h2>How it works</h2>
-        <p class="section-lead">Four stops from idea to advisory. You will see this same line at the top of every assessment page, so you always know where you are.</p>
-        <ol class="journey">
-          <li class="card reveal"><span class="journey-tag">Stop 1 of 4</span><span class="journey-num" aria-hidden="true">01</span><h3>Pick a folder</h3><p>Group website plans by client or project.</p><span class="journey-meter" aria-hidden="true"><i></i></span></li>
-          <li class="card reveal"><span class="journey-tag">Stop 2 of 4</span><span class="journey-num" aria-hidden="true">02</span><h3>Answer the steps</h3><p>A guided tree of short questions, one step at a time.</p><span class="journey-meter" aria-hidden="true"><i></i></span></li>
-          <li class="card reveal"><span class="journey-tag">Stop 3 of 4</span><span class="journey-num" aria-hidden="true">03</span><h3>Review and generate</h3><p>Check your answers, then create the advisory.</p><span class="journey-meter" aria-hidden="true"><i></i></span></li>
-          <li class="card reveal"><span class="journey-tag">Stop 4 of 4</span><span class="journey-num" aria-hidden="true">04</span><h3>Read the advisory</h3><p>A visual step guide of what to fix, with the AWS guide for each task.</p><span class="journey-meter" aria-hidden="true"><i></i></span></li>
-        </ol>
-      </section>
+        <p class="section-lead">Four stops from idea to advisory. Watch the tour, or pick a stop to preview it. The same four stops sit at the top of every assessment page.</p>
+        <div class="tour" data-tour>
+          <div class="tour-window" aria-live="polite">
+            <div class="tour-bar" aria-hidden="true"><i></i><i></i><i></i><span class="tour-url">aws-web-advisory<b data-tour-path>/folders</b></span></div>
+            <div class="tour-screens">
+              <div class="tour-screen" id="tour-1" role="tabpanel" aria-labelledby="tour-tab-1">
+                <div class="mock-folders">
+                  <div class="mock-folder"><span class="mock-tab"></span><strong>Client portfolio</strong><small>3 assessments</small></div>
+                  <div class="mock-folder"><span class="mock-tab"></span><strong>Shop relaunch</strong><small>1 assessment</small></div>
+                  <div class="mock-folder is-new"><span>+</span><strong>New folder</strong></div>
+                </div>
+              </div>
+              <div class="tour-screen" id="tour-2" role="tabpanel" aria-labelledby="tour-tab-2" hidden>
+                <div class="mock-question">
+                  <ul class="mock-tree" aria-hidden="true"><li class="done">Hosting</li><li class="done">Storage</li><li class="now">Uploads</li><li>Database</li></ul>
+                  <div class="mock-ask"><small>Step 3 of 7 · Storage</small><strong>Will visitors upload files to your site?</strong>
+                    <div class="mock-pills"><span class="on">Yes</span><span>No</span><span>Not sure</span></div></div>
+                </div>
+              </div>
+              <div class="tour-screen" id="tour-3" role="tabpanel" aria-labelledby="tour-tab-3" hidden>
+                <div class="mock-review">
+                  <div class="mock-tally"><span class="t-red"><b>2</b>Gaps</span><span class="t-amber"><b>1</b>Unresolved</span><span class="t-teal"><b>6</b>Planned</span><span><b>0</b>N/A</span></div>
+                  <span class="mock-generate">Generate advisory &rarr;</span>
+                </div>
+              </div>
+              <div class="tour-screen" id="tour-4" role="tabpanel" aria-labelledby="tour-tab-4" hidden>
+                <div class="mock-advisory" aria-hidden="true">
+                  <span class="m-step">Step 1 · Close the gaps</span>
+                  <span class="m-links"><i></i><i></i></span>
+                  <span class="m-svcs"><span>Amazon S3</span><span>CloudFront</span></span>
+                  <span class="m-links"><i></i><i></i></span>
+                  <span class="m-tasks"><span><em class="sev-high"></em>Block public access</span><span><em class="sev-medium"></em>Turn on access logs</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tour-track" role="tablist" aria-label="How it works">
+            <button type="button" role="tab" id="tour-tab-1" aria-controls="tour-1" aria-selected="true" data-path="/folders"><span class="tour-seg"><i></i></span><span class="tour-num">01</span><strong>Pick a folder</strong><small>Group website plans by client or project.</small></button>
+            <button type="button" role="tab" id="tour-tab-2" aria-controls="tour-2" aria-selected="false" data-path="/assessment/questions"><span class="tour-seg"><i></i></span><span class="tour-num">02</span><strong>Answer the steps</strong><small>A guided tree of short questions, one at a time.</small></button>
+            <button type="button" role="tab" id="tour-tab-3" aria-controls="tour-3" aria-selected="false" data-path="/assessment/review"><span class="tour-seg"><i></i></span><span class="tour-num">03</span><strong>Review and generate</strong><small>Check your answers, then create the advisory.</small></button>
+            <button type="button" role="tab" id="tour-tab-4" aria-controls="tour-4" aria-selected="false" data-path="/advisory"><span class="tour-seg"><i></i></span><span class="tour-num">04</span><strong>Read the advisory</strong><small>A visual step guide of what to fix, with AWS guides.</small></button>
+          </div>
+        </div>      </section>
 
       <section class="cta reveal" data-guest>
         <div><h2>Review your launch plan before you deploy.</h2><p>Free account. No AWS credentials needed.</p></div>
