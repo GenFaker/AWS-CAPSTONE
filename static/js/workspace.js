@@ -472,7 +472,7 @@ function actionPlan(report) {
         <button type="button" class="plan-btn plan-skip" data-plan-skip>Go to details by service <span aria-hidden="true">&darr;</span></button>
       </div>` : ''}</div>
     <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1, report.dataset_notes)).join('')}</div>
-    <p class="plan-foot">This advisory is final. For a separate change, start a new assessment.</p>
+    <div class="plan-foot"><p>This advisory is final. For a separate change, start a new assessment.</p><button type="button" class="plan-btn" data-plan-hide aria-controls="plan-guide"><span class="chev chev-up" aria-hidden="true"></span>Hide the steps</button></div>
   </section>`;
 }
 
@@ -598,6 +598,12 @@ function initPlan() {
       if (!collapsed) redraw();
     });
   }
+  // A second Hide the steps at the bottom, so a long guide can be closed without scrolling back up.
+  $('[data-plan-hide]', plan)?.addEventListener('click', () => {
+    setCollapsed(true);
+    plan.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toggle?.focus({ preventScroll: true });
+  });
   $('[data-plan-skip]', plan)?.addEventListener('click', () => {
     const details = document.getElementById('details');
     details?.scrollIntoView({ behavior: 'smooth', block: 'start' });

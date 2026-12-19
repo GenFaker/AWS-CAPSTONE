@@ -473,7 +473,10 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .graph.focusing .edge.trunk:not(.hl) { opacity: 1; stroke: color-mix(in srgb, var(--tone) 16%, var(--surface)); }
 .edge.trunk.hl { stroke: var(--tone); }
 .gnode.hl { border-color: var(--tone); }
-.plan-foot { padding: 6px 26px 18px; font-size: 12.5px; color: var(--muted); }
+.plan-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 6px 26px 18px; font-size: 12.5px; color: var(--muted); }
+.plan-foot p { margin: 0; }
+#plan { scroll-margin-top: 96px; }
+.plan .plan-btn .chev-up { transform: translateY(1px) rotate(-135deg); }
 .details-title { margin-top: 12px; font-size: 18px; }
 details.risk.flash { animation: flash 1.6s ease-out; }
 @keyframes flash { 0%, 30% { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); } 100% { background: transparent; box-shadow: none; } }
