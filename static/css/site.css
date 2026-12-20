@@ -198,6 +198,23 @@ body {
   background-size: auto, auto, 40px 40px, 40px 40px;
   background-attachment: fixed;
 }
+/* Over the grid: faint network traces, resource labels and blueprint marks, strongest at the edges so
+   content stays clear, plus a slow scan line that sweeps down the screen like a console refresh. */
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body::before {
+  background: url("/static/backdrop.svg") 0 0 / 720px 720px;
+  opacity: .75;
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 45%, transparent 25%, #000 85%);
+  mask-image: radial-gradient(ellipse 70% 65% at 50% 45%, transparent 25%, #000 85%);
+  animation: drift 120s linear infinite;
+}
+body::after {
+  background: linear-gradient(180deg, transparent, rgba(45, 212, 191, .045) 45%, rgba(45, 212, 191, .08) 50%, transparent 52%) 0 0 / 100% 220px no-repeat;
+  animation: scan 14s linear infinite;
+}
+@keyframes drift { to { background-position: 720px 360px; } }
+@keyframes scan { from { background-position: 0 -220px; } to { background-position: 0 calc(100vh + 220px); } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } body::after { display: none; } }
 
 /* Home */
 .hero { color: var(--ink-text); padding: 160px 0 92px; border-bottom: 1px solid var(--ink-line); }
