@@ -3,6 +3,7 @@
     python manage.py create-admin --email you@example.com
     python manage.py set-role --email someone@example.com --role admin
     python manage.py list-users
+    python manage.py copy-datasets --from .runtime/assessments/aegis.sqlite3
 
 Uses the same database as the app: DATABASE_URL if set (in the environment or
 .env), otherwise the local SQLite file.
@@ -11,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import getpass
+from pathlib import Path
+import sqlite3
 import sys
 
 from models.accounts import clean_email
@@ -42,6 +45,43 @@ def ask_password() -> str:
             return password
 
 
+DATASET_COLUMNS = ("id", "name", "filename", "content_type", "size", "sha256", "description",
+                   "text_content", "extraction", "active", "created_at", "data")
+
+
+def copy_datasets(source: Path) -> None:
+    """Copy uploaded datasets from a local SQLite file into the DATABASE_URL database.
+
+    The SQLite file is opened read-only and never changed. Datasets already in the target
+    (same id) are skipped, so the command is safe to run again. Uploader links are not
+    copied, because accounts are not copied.
+    """
+    settings = Settings.from_environment()
+    if not settings.database_url:
+        sys.exit("Set DATABASE_URL (in .env or the environment) to the Supabase connection string first.")
+    if not source.is_file():
+        sys.exit(f"No SQLite file at {source}.")
+    from services.postgres_storage import PostgresWorkspace
+    target = PostgresWorkspace(settings.database_url)  # Creates the schema if it is missing.
+    local = sqlite3.connect(f"file:{source.resolve().as_posix()}?mode=ro", uri=True)
+    local.row_factory = sqlite3.Row
+    try:
+        rows = local.execute(f"SELECT {','.join(DATASET_COLUMNS)} FROM datasets ORDER BY created_at, id").fetchall()
+    finally:
+        local.close()
+    copied = skipped = 0
+    with target._transaction(write=True) as connection:
+        for row in rows:
+            if connection.execute("SELECT 1 FROM datasets WHERE id=?", (row["id"],)).fetchone():
+                skipped += 1
+                continue
+            values = [bytes(row[column]) if column == "data" else row[column] for column in DATASET_COLUMNS]
+            connection.execute(f"INSERT INTO datasets({','.join(DATASET_COLUMNS)},uploaded_by) "
+                               f"VALUES({','.join('?' * len(DATASET_COLUMNS))},NULL)", values)
+            copied += 1
+    print(f"Copied {copied} dataset(s); {skipped} were already there.")
+
+
 def main() -> None:
     load_dotenv()
     parser = argparse.ArgumentParser(description="Manage AWS Web Advisory accounts.")
@@ -53,7 +93,13 @@ def main() -> None:
     role.add_argument("--email", required=True)
     role.add_argument("--role", choices=["customer", "admin"], required=True)
     commands.add_parser("list-users", help="List every account.")
+    datasets = commands.add_parser("copy-datasets", help="Copy datasets from a local SQLite file into DATABASE_URL.")
+    datasets.add_argument("--from", dest="source", default=".runtime/assessments/aegis.sqlite3")
     args = parser.parse_args()
+
+    if args.command == "copy-datasets":
+        copy_datasets(Path(args.source))
+        return
 
     accounts = open_accounts()
     if args.command == "list-users":

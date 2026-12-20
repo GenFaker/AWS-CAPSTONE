@@ -87,4 +87,4 @@ tests/                 pytest suite
 
 ## Deploy
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for Vercel with a free PostgreSQL database.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for Vercel with a Supabase PostgreSQL database. The schema is in `supabase/migrations/`.

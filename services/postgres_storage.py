@@ -56,7 +56,9 @@ class PostgresWorkspace(PersistentWorkspace):
     @contextmanager
     def _transaction(self, *, write=False):
         try:
-            with self._driver.connect(self._database_url, row_factory=self._dict_row,
+            # prepare_threshold=None: poolers in transaction mode (Supabase's port 6543, PgBouncer)
+            # cannot keep server-side prepared statements between transactions.
+            with self._driver.connect(self._database_url, row_factory=self._dict_row, prepare_threshold=None,
                                       connect_timeout=10, autocommit=False) as connection:
                 connection.execute("SET LOCAL statement_timeout = '15s'")
                 connection.execute("SET LOCAL lock_timeout = '10s'")
@@ -106,3 +108,17 @@ class PostgresWorkspace(PersistentWorkspace):
                 description TEXT NOT NULL DEFAULT '', text_content TEXT NOT NULL DEFAULT '',
                 extraction TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, uploaded_by TEXT,
                 created_at TEXT NOT NULL, data BYTEA NOT NULL)''')
+            # Only this server reads the tables. Row Level Security with no policies, and no grants to
+            # Supabase's browser roles, keeps them closed to its public Data API even if the schema is exposed.
+            for table in ('users', 'sessions', 'folders', 'assessments', 'reports', 'datasets'):
+                connection.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY')
+            connection.execute('''DO $$ BEGIN
+                IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+                    REVOKE ALL ON ALL TABLES IN SCHEMA aws_ballan FROM anon;
+                    REVOKE ALL ON SCHEMA aws_ballan FROM anon;
+                END IF;
+                IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+                    REVOKE ALL ON ALL TABLES IN SCHEMA aws_ballan FROM authenticated;
+                    REVOKE ALL ON SCHEMA aws_ballan FROM authenticated;
+                END IF;
+            END $$''')
