@@ -51,7 +51,12 @@ class Settings:
     def from_environment(cls, data_dir: Path | None = None) -> "Settings":
         env = os.environ.get
         online = env("APP_ENV", "").strip().lower() == "production" or env("VERCEL") == "1"
-        origin = env("PUBLIC_ORIGIN", "").strip().rstrip("/") or None
+        origin = env("PUBLIC_ORIGIN", "").strip().strip("'\"").strip().rstrip("/") or None
+        if online and not origin and env("VERCEL_PROJECT_PRODUCTION_URL"):
+            # Vercel provides the production domain (without https://) to every deployment.
+            origin = env("VERCEL_PROJECT_PRODUCTION_URL", "").strip().rstrip("/") or None
+        if origin and "://" not in origin:
+            origin = f"https://{origin}"
         database_url = env("DATABASE_URL", "").strip() or None
         if database_url and not database_url.startswith(("postgres://", "postgresql://")):
             raise RuntimeError("DATABASE_URL must be a PostgreSQL connection string.")
@@ -59,7 +64,8 @@ class Settings:
             parsed = urlsplit(origin or "")
             if (parsed.scheme != "https" or not parsed.hostname or parsed.path or parsed.query
                     or parsed.fragment or parsed.username):
-                raise RuntimeError("Set PUBLIC_ORIGIN to the exact HTTPS site origin, for example https://your-app.vercel.app")
+                raise RuntimeError("Set PUBLIC_ORIGIN to the exact HTTPS site origin, for example https://your-app.vercel.app "
+                                   "(no path, no trailing text), then redeploy.")
             if not database_url:
                 raise RuntimeError("Production requires DATABASE_URL for persistent PostgreSQL storage.")
 

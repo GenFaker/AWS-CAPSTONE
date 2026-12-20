@@ -122,3 +122,17 @@ def test_missing_ai_key_falls_back_to_offline(monkeypatch, tmp_path):
         admin.post("/api/admin-unlock", json={"password": ADMIN["password"]})
         ai = admin.get("/api/admin/overview").json()["ai"]
         assert ai["provider"] == "mock" and ai["missing_key"] is True
+
+
+def test_vercel_production_domain_fills_in_a_missing_public_origin(monkeypatch, tmp_path):
+    from services.config import Settings
+    for name in ("PUBLIC_ORIGIN", "APP_ENV", "ADMIN_EMAIL", "ADMIN_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pw@db.example.com:6543/postgres")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "aws-capstone.vercel.app")
+    assert Settings.from_environment(tmp_path).public_origin == "https://aws-capstone.vercel.app"
+    monkeypatch.setenv("PUBLIC_ORIGIN", " aws-capstone.vercel.app/ ")
+    assert Settings.from_environment(tmp_path).public_origin == "https://aws-capstone.vercel.app"
+    monkeypatch.setenv("PUBLIC_ORIGIN", '"https://aws-capstone.vercel.app"')
+    assert Settings.from_environment(tmp_path).public_origin == "https://aws-capstone.vercel.app"
