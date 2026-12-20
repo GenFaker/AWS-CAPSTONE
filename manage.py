@@ -4,6 +4,7 @@
     python manage.py set-role --email someone@example.com --role admin
     python manage.py list-users
     python manage.py copy-datasets --from .runtime/assessments/aegis.sqlite3
+    python manage.py check-database
 
 Uses the same database as the app: DATABASE_URL if set (in the environment or
 .env), otherwise the local SQLite file.
@@ -82,6 +83,47 @@ def copy_datasets(source: Path) -> None:
     print(f"Copied {copied} dataset(s); {skipped} were already there.")
 
 
+def check_database() -> None:
+    """Check DATABASE_URL and try to connect, without ever printing the password."""
+    import os
+    from urllib.parse import unquote, urlsplit
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        sys.exit("DATABASE_URL is not set. Add it to your local .env file first (remove it again afterwards).")
+    problems = []
+    if url != os.environ.get("DATABASE_URL", ""):
+        problems.append("It has spaces or line breaks at the start or end. Remove them in Vercel too.")
+    if url[:1] in "'\"" or url[-1:] in "'\"":
+        problems.append("It is wrapped in quotes. Paste it without quotes.")
+    if "[" in url or "]" in url:
+        problems.append("It still contains [ or ]. Replace [YOUR-PASSWORD], brackets included, with the password.")
+    try:
+        parts = urlsplit(url.strip("'\""))
+        user, password, host, port = parts.username or "", parts.password or "", parts.hostname or "", parts.port
+    except ValueError as error:
+        sys.exit("\n".join(problems + [f"The connection string cannot be read ({error}). "
+                                       "If the password has @ : / ? # [ ] or %, reset it to letters and numbers only."]))
+    print(f"user: {user}\nhost: {host}\nport: {port}\npassword: {len(unquote(password))} characters (not shown)")
+    if url.count("@") > 1:
+        problems.append("It contains more than one @. The password probably has an @: reset it to letters and numbers only.")
+    if "pooler.supabase.com" in host and not user.startswith("postgres."):
+        problems.append("The pooler needs the user postgres.<your-project-ref>, as in Supabase's Connect panel.")
+    if host.startswith("db.") and host.endswith(".supabase.co"):
+        problems.append("This is the direct connection, which Vercel cannot reach. Use the Transaction pooler string.")
+    if "pooler.supabase.com" in host and port != 6543:
+        problems.append("Use the Transaction pooler port 6543.")
+    for problem in problems:
+        print("PROBLEM:", problem)
+    import psycopg
+    try:
+        with psycopg.connect(url.strip("'\""), prepare_threshold=None, connect_timeout=10) as connection:
+            connection.execute("SELECT 1")
+    except Exception as error:  # noqa: BLE001 - report any failure, without the password.
+        message = str(error).replace(password, "[hidden]") if password else str(error)
+        sys.exit(f"Connection FAILED: {message.strip()}")
+    print("Connection OK. Paste this exact value into Vercel's DATABASE_URL (Production), then redeploy.")
+
+
 def main() -> None:
     load_dotenv()
     parser = argparse.ArgumentParser(description="Manage AWS Web Advisory accounts.")
@@ -95,8 +137,12 @@ def main() -> None:
     commands.add_parser("list-users", help="List every account.")
     datasets = commands.add_parser("copy-datasets", help="Copy datasets from a local SQLite file into DATABASE_URL.")
     datasets.add_argument("--from", dest="source", default=".runtime/assessments/aegis.sqlite3")
+    commands.add_parser("check-database", help="Check DATABASE_URL and test the connection.")
     args = parser.parse_args()
 
+    if args.command == "check-database":
+        check_database()
+        return
     if args.command == "copy-datasets":
         copy_datasets(Path(args.source))
         return
