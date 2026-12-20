@@ -735,6 +735,70 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 .console .ln:nth-child(10) { animation-delay: 3s; }
 @keyframes typeline { to { clip-path: inset(0 0 0 0); } }
 
+/* Home sections in the hero's language: console windows, mono labels, flat dark panels, thin lines */
+.home .section { padding: 80px 0 0; }
+.home .section > h2 { font-size: 36px; line-height: 1.1; letter-spacing: -.03em; color: #fff; }
+.home .section-lead { color: var(--ink-muted); font-size: 16.5px; margin: 12px 0 30px; }
+.home .console-bar b { color: var(--accent); font-weight: 600; }
+.explorer.console, .tour.console { border: 1px solid var(--ink-3); border-radius: 12px; background: #070f1c; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .8), 0 0 0 1px rgba(45, 212, 191, .06); }
+
+/* Hosting tabs read like command flags */
+.explorer.console .explorer-tabs { gap: 0; padding: 0; background: transparent; border-bottom: 1px solid var(--ink-3); }
+.explorer.console .explorer-tabs button { position: relative; gap: 4px; flex-direction: column; align-items: flex-start; padding: 16px 20px; border: 0; border-right: 1px solid var(--ink-3); border-radius: 0; background: transparent; box-shadow: none; }
+.explorer.console .explorer-tabs button:last-child { border-right: 0; }
+.explorer.console .explorer-tabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .25s; }
+.explorer.console .explorer-tabs button:hover { background: rgba(255, 255, 255, .025); }
+.explorer.console .explorer-tabs button[aria-selected="true"] { background: rgba(255, 153, 0, .05); box-shadow: none; }
+.explorer.console .explorer-tabs button[aria-selected="true"]::after { transform: scaleX(1); }
+.explorer.console .sw-mark { display: block; width: auto; height: auto; border: 0; border-radius: 0; background: none; font: 600 12px/1 var(--mono); color: var(--ink-muted); }
+.explorer.console .sw-mark::before { content: "$ "; color: #6b7f9a; }
+.explorer.console .explorer-tabs button[aria-selected="true"] .sw-mark { background: none; color: var(--accent); }
+.explorer.console .sw-text small { color: var(--ink-muted); }
+.explorer.console .explorer-stage { background: none; }
+.explorer.console .arch { padding: 24px 22px 26px; }
+.explorer.console .stack-label, .explorer.console .spec-title { color: #6b7f9a; letter-spacing: .06em; }
+.explorer.console .stack-label::before, .explorer.console .spec-title::before { content: "// "; }
+.explorer.console .layer { border-color: var(--ink-3); border-radius: 8px; background: rgba(255, 255, 255, .02); }
+.explorer.console .layer:hover { border-color: rgba(148, 178, 214, .3); }
+.explorer.console .layer-visitor { background: transparent; }
+.explorer.console .layer-body small { color: var(--ink-muted); }
+.explorer.console .hpath { --icon: 36px; }
+.explorer.console .glyph { border-radius: 8px; font-size: 11px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
+.explorer.console .guard { padding: 0; background: none; border-radius: 0; color: var(--teal); font: 600 12px/1 var(--mono); }
+.explorer.console .guard::before { content: "\2713"; width: auto; height: auto; background: none; clip-path: none; }
+.explorer.console .spec { border: 1px solid var(--ink-3); border-radius: 8px; background: rgba(255, 255, 255, .02); }
+.explorer.console .spec dl div { border-bottom-color: var(--ink-3); }
+.explorer.console .spec dt { color: #6b7f9a; text-transform: lowercase; letter-spacing: 0; }
+.explorer.console .spec dt::after { content: ":"; }
+.explorer.console .spec dd { color: var(--ink-text); }
+.explorer.console .effort i { border-radius: 1px; }
+
+/* How it works: the same console frame, screens drawn flat inside it */
+.tour.console .tour-window { margin: 0; border: 0; border-radius: 0; background: none; }
+.tour.console .tour-screens { min-height: 228px; padding: 26px 22px; background: none; }
+.tour.console .mock-folder, .tour.console .mock-folder .mock-tab, .tour.console .mock-ask, .tour.console .mock-tally, .tour.console .m-step, .tour.console .m-svcs span, .tour.console .m-tasks span { background: #0b1628; border-color: var(--ink-3); }
+.tour.console .mock-folder:first-child, .tour.console .mock-folder:first-child .mock-tab { border-color: rgba(255, 153, 0, .55); }
+.tour.console .tour-track { background: transparent; border-top-color: var(--ink-3); }
+.tour.console .tour-track button { border-right-color: var(--ink-3); }
+.tour.console .tour-num::before { content: "$ "; color: #6b7f9a; }
+.tour.console .tour-track small { color: var(--ink-muted); }
+
+/* Closing call to action: a flat console panel, no gradient */
+.home .cta { margin-top: 96px; padding: 30px 32px; border-radius: 12px; background: #070f1c; border: 1px solid var(--ink-3); box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .8); }
+.home .cta .eyebrow { color: var(--teal); margin-bottom: 10px; }
+.home main { padding-bottom: 72px; }
+@media (max-width: 900px) {
+  .explorer.console .explorer-tabs button { padding: 12px 14px; }
+}
+@media (max-width: 640px) {
+  .home .section { padding-top: 64px; }
+  .home .section > h2 { font-size: 28px; }
+  .explorer.console .explorer-tabs { grid-template-columns: 1fr; }
+  .explorer.console .explorer-tabs button { flex-direction: row; align-items: center; gap: 12px; border-right: 0; border-bottom: 1px solid var(--ink-3); }
+  .explorer.console .explorer-tabs button:last-child { border-bottom: 0; }
+  .home .cta { margin-top: 64px; padding: 24px 20px; }
+}
+
 /* Route line: where you are in an assessment */
 .route { margin: 0 0 26px; padding: 16px 22px 14px; border-radius: 16px; background: var(--ink) radial-gradient(rgba(148, 178, 214, .1) 1px, transparent 1.2px) 0 0 / 18px 18px; border: 1px solid var(--ink-3); box-shadow: var(--shadow-lg); animation: rise .45s cubic-bezier(.2, .8, .2, 1) both; }
 .route ol { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; }

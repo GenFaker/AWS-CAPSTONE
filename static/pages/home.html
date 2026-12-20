@@ -51,11 +51,12 @@
         <span class="eyebrow">// 01 · architecture</span>
         <h2>Choose how to host</h2>
         <p class="section-lead">Pick a shape for your site and follow a request from the visitor to your data. Each layer shows the one guard it needs.</p>
-        <div class="explorer">
+        <div class="explorer console">
+          <div class="console-bar" aria-hidden="true"><i></i><i></i><i></i><span>host <span class="c-dim">--shape</span> <b data-host-flag>static</b></span></div>
           <div class="explorer-tabs" role="tablist" aria-label="Hosting approaches">
-            <button type="button" role="tab" id="tab-static" aria-controls="arch-static" aria-selected="true"><span class="sw-mark" aria-hidden="true">A</span><span class="sw-text"><strong>Static site</strong><small>Portfolio, landing page or docs</small></span></button>
-            <button type="button" role="tab" id="tab-serverless" aria-controls="arch-serverless" aria-selected="false"><span class="sw-mark" aria-hidden="true">B</span><span class="sw-text"><strong>Serverless web app</strong><small>Forms, accounts or app data</small></span></button>
-            <button type="button" role="tab" id="tab-server" aria-controls="arch-server" aria-selected="false"><span class="sw-mark" aria-hidden="true">C</span><span class="sw-text"><strong>Site with a web server</strong><small>Custom runtime or persistent backend</small></span></button>
+            <button type="button" role="tab" id="tab-static" aria-controls="arch-static" aria-selected="true" data-flag="static"><span class="sw-mark" aria-hidden="true">--static</span><span class="sw-text"><strong>Static site</strong><small>Portfolio, landing page or docs</small></span></button>
+            <button type="button" role="tab" id="tab-serverless" aria-controls="arch-serverless" aria-selected="false" data-flag="serverless"><span class="sw-mark" aria-hidden="true">--serverless</span><span class="sw-text"><strong>Serverless web app</strong><small>Forms, accounts or app data</small></span></button>
+            <button type="button" role="tab" id="tab-server" aria-controls="arch-server" aria-selected="false" data-flag="server"><span class="sw-mark" aria-hidden="true">--server</span><span class="sw-text"><strong>Site with a web server</strong><small>Custom runtime or persistent backend</small></span></button>
           </div>
           <div class="explorer-stage">
           <div class="arch" role="tabpanel" id="arch-static" aria-labelledby="tab-static">
@@ -129,9 +130,9 @@
         <span class="eyebrow">// 02 · your route</span>
         <h2>How it works</h2>
         <p class="section-lead">Four stops from idea to advisory. Watch the tour, or pick a stop to preview it. The same four stops sit at the top of every assessment page.</p>
-        <div class="tour" data-tour>
+        <div class="tour console" data-tour>
           <div class="tour-window" aria-live="polite">
-            <div class="tour-bar" aria-hidden="true"><i></i><i></i><i></i><span class="tour-url">aws-web-advisory<b data-tour-path>/folders</b></span></div>
+            <div class="console-bar" aria-hidden="true"><i></i><i></i><i></i><span>open <span class="c-dim">aws-web-advisory</span><b data-tour-path>/folders</b></span></div>
             <div class="tour-screens">
               <div class="tour-screen" id="tour-1" role="tabpanel" aria-labelledby="tour-tab-1">
                 <div class="mock-folders">
@@ -170,14 +171,15 @@
             <button type="button" role="tab" id="tour-tab-3" aria-controls="tour-3" aria-selected="false" data-path="/assessment/review"><span class="tour-seg"><i></i></span><span class="tour-num">03</span><strong>Review and generate</strong><small>Check your answers, then create the advisory.</small></button>
             <button type="button" role="tab" id="tour-tab-4" aria-controls="tour-4" aria-selected="false" data-path="/advisory"><span class="tour-seg"><i></i></span><span class="tour-num">04</span><strong>Read the advisory</strong><small>A visual step guide of what to fix, with AWS guides.</small></button>
           </div>
-        </div>      </section>
+        </div>
+      </section>
 
       <section class="cta reveal" data-guest>
-        <div><h2>Review your launch plan before you deploy.</h2><p>Free account. No AWS credentials needed.</p></div>
+        <div><span class="eyebrow">// 03 · get started</span><h2>Review your launch plan before you deploy.</h2><p>Free account. No AWS credentials needed.</p></div>
         <a class="btn btn-primary btn-lg" href="/signup">Create an account</a>
       </section>
       <section class="cta reveal" data-member hidden>
-        <div><h2>Pick up where you left off.</h2><p>Your folders, assessments and saved advisories are waiting.</p></div>
+        <div><span class="eyebrow">// 03 · welcome back</span><h2>Pick up where you left off.</h2><p>Your folders, assessments and saved advisories are waiting.</p></div>
         <a class="btn btn-primary btn-lg" href="/app">Open my assessments</a>
       </section>
     </div>

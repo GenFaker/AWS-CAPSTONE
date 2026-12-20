@@ -11,6 +11,7 @@
       const panel = document.getElementById(t.getAttribute('aria-controls'));
       panel.hidden = !on;
       if (on) { panel.classList.remove('play'); void panel.offsetWidth; panel.classList.add('play'); }
+      if (on && t.dataset.flag) { const flag = $('[data-host-flag]'); if (flag) flag.textContent = t.dataset.flag; }
     });
   };
   tabs.forEach((tab, index) => {
