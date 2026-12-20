@@ -40,13 +40,22 @@ _DATABASE_HINTS = [
 
 def _redact(text: str) -> str:
     url = os.environ.get("DATABASE_URL", "")
-    password = urlsplit(url).password if url.startswith(("postgres://", "postgresql://")) else None
+    try:
+        password = urlsplit(url).password if url.startswith(("postgres://", "postgresql://")) else None
+    except ValueError:  # An unparseable URL, such as one with [YOUR-PASSWORD] brackets left in.
+        password = None
+    if url and password is None and "@" in url and ":" in url.split("@", 1)[0]:
+        password = url.split("@", 1)[0].rsplit(":", 1)[1]  # Best effort: hide the text before the @.
     for secret in filter(None, [url, password, os.environ.get("ADMIN_PASSWORD")]):
         text = text.replace(secret, "[redacted]")
     return text
 
 
 def _explain(error: Exception) -> str:
+    url = os.environ.get("DATABASE_URL", "")
+    if "[" in url or "]" in url:
+        return ("DATABASE_URL still contains square brackets. Replace [YOUR-PASSWORD], brackets included, with your "
+                "Supabase database password, then redeploy.")
     if isinstance(error, RuntimeError) and not error.__cause__:
         return str(error)  # The app's own configuration messages, written to be shown.
     chain = []
