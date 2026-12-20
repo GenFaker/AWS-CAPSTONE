@@ -183,6 +183,16 @@ dialog { background: var(--surface); width: min(520px, 100% - 32px); border: 1px
 dialog::backdrop { background: rgba(11, 21, 38, .55); backdrop-filter: blur(2px); }
 dialog form { padding: 24px; }
 dialog h2 { margin-bottom: 16px; }
+.lock-card { max-width: 440px; margin: 24px auto; padding: 28px; display: grid; gap: 4px; text-align: left; }
+.lock-card h2 { font-size: 22px; margin-top: 6px; }
+.lock-card .muted { margin: 4px 0 14px; font-size: 14px; }
+.lock-icon { position: relative; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); border: 1px solid rgba(255, 153, 0, .45); }
+.lock-icon::before { content: ""; position: absolute; left: 13px; top: 8px; width: 10px; height: 9px; border: 2px solid var(--accent); border-bottom: 0; border-radius: 6px 6px 0 0; }
+.lock-icon::after { content: ""; position: absolute; left: 10px; top: 17px; width: 20px; height: 14px; border-radius: 3px; background: var(--accent); }
+.btn-block { width: 100%; justify-content: center; }
+.lock-card .btn-block { margin-top: 8px; }
+.show-pass { display: inline-flex; align-items: center; gap: 8px; margin: -4px 0 14px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.lock-hint { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--ink-text); border: 1px solid var(--ink-3); border-left: 3px solid var(--teal); padding: 11px 16px; border-radius: 8px; font-size: 14px; box-shadow: var(--shadow-lg); z-index: 50; max-width: calc(100% - 32px); }
 .toast.error { border-left-color: #ff6b6b; }

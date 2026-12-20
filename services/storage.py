@@ -169,6 +169,8 @@ class PersistentWorkspace:
                 connection.execute("BEGIN IMMEDIATE")
                 if "revision" not in {row[1] for row in connection.execute("PRAGMA table_info(folders)")}:
                     connection.execute("ALTER TABLE folders ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
+                if "admin_verified_at" not in {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}:
+                    connection.execute("ALTER TABLE sessions ADD COLUMN admin_verified_at TEXT")
                 if "owner_id" not in {row[1] for row in connection.execute("PRAGMA table_info(folders)")}:
                     connection.execute("ALTER TABLE folders ADD COLUMN owner_id TEXT REFERENCES users(id) ON DELETE CASCADE")
                 connection.execute("CREATE INDEX IF NOT EXISTS idx_folder_owner ON folders(owner_id)")

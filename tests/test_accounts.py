@@ -83,16 +83,24 @@ def test_logout_ends_the_session_on_the_server(client, application):
 
 # Profile -------------------------------------------------------------------------
 def test_customer_can_update_profile(client):
-    response = client.patch("/api/me", json={"name": "Casey C.", "email": "casey.c@example.com"})
+    password = CUSTOMER["password"]
+    response = client.patch("/api/me", json={"name": "Casey C.", "email": "casey.c@example.com", "current_password": password})
     assert response.status_code == 200
     assert client.get("/api/me").json()["user"]["email"] == "casey.c@example.com"
-    assert client.patch("/api/me", json={"name": "Casey", "email": "not-an-email"}).status_code == 422
+    assert client.patch("/api/me", json={"name": "Casey", "email": "not-an-email", "current_password": password}).status_code == 422
+
+
+def test_profile_change_asks_for_the_current_password(client):
+    assert client.patch("/api/me", json={"name": "Mallory", "email": "mallory@example.com"}).status_code == 422
+    wrong = client.patch("/api/me", json={"name": "Mallory", "email": "mallory@example.com", "current_password": "wrong-password"})
+    assert wrong.status_code == 400
+    assert client.get("/api/me").json()["user"]["email"] == CUSTOMER["email"]
 
 
 def test_profile_email_must_stay_unique(client, application):
     with make_client(application) as other:
         sign_up(other, OTHER)
-    assert client.patch("/api/me", json={"name": "Casey", "email": OTHER["email"]}).status_code == 409
+    assert client.patch("/api/me", json={"name": "Casey", "email": OTHER["email"], "current_password": CUSTOMER["password"]}).status_code == 409
 
 
 def test_password_change_checks_current_password_and_logs_out_other_devices(client, application):
@@ -162,7 +170,9 @@ def test_admin_manages_users(admin_client, client, application):
 
     promoted = admin_client.patch(f"/api/admin/users/{customer['id']}", json={"role": "admin", "name": "Casey Promoted"})
     assert promoted.status_code == 200 and promoted.json()["role"] == "admin"
-    assert client.get("/api/admin/overview").status_code == 200  # Role applies on the next request.
+    assert client.get("/api/admin/overview").status_code == 428  # Role applies on the next request, behind the password check.
+    assert client.post("/api/admin-unlock", json={"password": CUSTOMER["password"]}).status_code == 200
+    assert client.get("/api/admin/overview").status_code == 200
     admin_client.patch(f"/api/admin/users/{customer['id']}", json={"role": "customer"})
     assert client.get("/api/admin/overview").status_code == 403
 
@@ -178,6 +188,38 @@ def test_admin_cannot_delete_self_or_remove_the_last_admin(admin_client):
     assert admin_client.delete(f"/api/admin/users/{me['id']}").status_code == 409
     demote = admin_client.patch(f"/api/admin/users/{me['id']}", json={"role": "customer"})
     assert demote.status_code == 409 and "at least one admin" in demote.json()["detail"]
+
+
+def test_admin_dashboard_asks_for_the_password_again(application):
+    application.state.accounts.create_user(ADMIN["email"], ADMIN["name"], ADMIN["password"], role="admin")
+    with make_client(application) as active:
+        log_in(active, ADMIN)
+        assert active.get("/api/admin/overview").status_code == 428
+        assert active.post("/api/admin-unlock", json={"password": "wrong-password"}).status_code == 400
+        assert active.get("/api/admin/users").status_code == 428
+        assert active.post("/api/admin-unlock", json={"password": ADMIN["password"]}).status_code == 200
+        assert active.get("/api/admin/overview").status_code == 200
+        with make_client(application) as second_device:  # Unlocking is per session, not per account.
+            log_in(second_device, ADMIN)
+            assert second_device.get("/api/admin/overview").status_code == 428
+
+
+def test_admin_unlock_expires_after_idle_time(admin_client, application, monkeypatch):
+    import services.accounts as module
+    from datetime import datetime as real, timedelta, timezone
+    later = real.now(timezone.utc) + timedelta(minutes=module.ADMIN_UNLOCK_MINUTES + 1)
+
+    class Later(real):
+        @classmethod
+        def now(cls, tz=None):
+            return later
+
+    monkeypatch.setattr(module, "datetime", Later)
+    assert admin_client.get("/api/admin/overview").status_code == 428
+
+
+def test_customers_cannot_unlock_the_admin_dashboard(client):
+    assert client.post("/api/admin-unlock", json={"password": CUSTOMER["password"]}).status_code == 403
 
 
 def test_deleting_a_user_removes_their_records(admin_client, client):
@@ -295,6 +337,7 @@ def test_manage_command_sets_roles(monkeypatch, tmp_path, capsys):
     assert "is now an admin" in capsys.readouterr().out
     with make_client(app) as customer:
         log_in(customer, CUSTOMER)
+        customer.post("/api/admin-unlock", json={"password": CUSTOMER["password"]})
         assert customer.get("/api/admin/overview").status_code == 200
     monkeypatch.setattr("sys.argv", ["manage.py", "set-role", "--email", CUSTOMER["email"], "--role", "customer"])
     with pytest.raises(SystemExit, match="at least one admin"):

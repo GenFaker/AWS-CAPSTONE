@@ -35,6 +35,10 @@ async function request(path, { method = 'GET', body, raw = false, file, headers 
     location.href = '/login?next=' + encodeURIComponent(location.pathname + location.hash);
     throw new ApiError('Sign in to continue.', 401);
   }
+  if (response.status === 428) {
+    // The admin dashboard wants the password again (first visit, or idle too long).
+    document.dispatchEvent(new CustomEvent('admin-locked'));
+  }
   if (!response.ok) {
     let message = 'Something went wrong. Please try again.';
     try { const data = await response.json(); if (typeof data.detail === 'string') message = data.detail; } catch {}
@@ -220,7 +224,7 @@ function formDialog({ title, fields, submit = 'Save', danger = false, onSubmit }
           `<label><input type="checkbox" name="${field.name}" value="${esc(value)}"${chosen.has(value) ? ' checked' : ''}>${esc(label)}</label>`).join('')}</div>`;
       }
       const type = field.type || 'text';
-      const auto = type === 'password' ? 'new-password' : 'off';
+      const auto = field.autocomplete || (type === 'password' ? 'new-password' : 'off');
       return `<input id="${id}" name="${field.name}" type="${type}" value="${esc(field.value)}" maxlength="${field.max || 200}" autocomplete="${auto}"${required}>`;
     };
     dialog.innerHTML = `<form novalidate><h2>${esc(title)}</h2>

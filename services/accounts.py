@@ -17,6 +17,7 @@ from services.storage import PersistentWorkspace, StorageConflict, StorageNotFou
 
 ROLES = ("customer", "admin")
 SESSION_DAYS = 7
+ADMIN_UNLOCK_MINUTES = 15  # The admin dashboard asks for the password again after this long idle.
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 14, 8, 1
 
 
@@ -196,6 +197,30 @@ class Accounts:
                 WHERE s.token_hash=? AND s.expires_at>?""",
                 (_token_hash(token), datetime.now(timezone.utc).isoformat())).fetchone()
         return _public(row) if row else None
+
+    def unlock_admin(self, token: str | None) -> None:
+        """Record that this session's admin re-entered their password just now."""
+        if token and len(token) <= 128:
+            with self._tx(write=True) as connection:
+                connection.execute("UPDATE sessions SET admin_verified_at=? WHERE token_hash=?",
+                                   (datetime.now(timezone.utc).isoformat(), _token_hash(token)))
+
+    def admin_unlocked(self, token: str | None) -> bool:
+        """True while the password was confirmed within the idle window; each check slides the window on."""
+        if not token or len(token) > 128:
+            return False
+        now = datetime.now(timezone.utc)
+        with self._tx() as connection:
+            row = connection.execute("SELECT admin_verified_at FROM sessions WHERE token_hash=?", (_token_hash(token),)).fetchone()
+        stamp = row["admin_verified_at"] if row else None
+        if not stamp:
+            return False
+        age = now - datetime.fromisoformat(stamp)
+        if age > timedelta(minutes=ADMIN_UNLOCK_MINUTES):
+            return False
+        if age > timedelta(minutes=1):
+            self.unlock_admin(token)
+        return True
 
     def delete_session(self, token: str | None) -> None:
         if token and len(token) <= 128:

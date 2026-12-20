@@ -52,11 +52,16 @@ class LoginIn(_Email):
 
 class ProfileIn(_Email):
     name: str = Field(min_length=1, max_length=80)
+    current_password: str = Field(min_length=1, max_length=200)  # Asked again before any profile change.
 
     @field_validator("name")
     @classmethod
     def check_name(cls, value: str) -> str:
         return clean_text(value)
+
+
+class AdminUnlockIn(DomainModel):
+    password: str = Field(min_length=1, max_length=200)
 
 
 class PasswordIn(DomainModel):

@@ -188,7 +188,7 @@ async function showTab(tab) {
   try {
     if (currentTab === 'overview') await renderOverview();
     else renderTable(currentTab);
-  } catch (error) { panel().innerHTML = `<div class="alert alert-error">${esc(error.message)}</div>`; }
+  } catch (error) { if (!locked) panel().innerHTML = `<div class="alert alert-error">${esc(error.message)}</div>`; }
 }
 
 async function renderOverview() {
@@ -285,14 +285,57 @@ async function deleteItem(key, id) {
   } catch (error) { toast(error.message, true); }
 }
 
+/* The dashboard stays locked until the admin re-enters their password; the server asks again after 15 idle minutes. */
+let locked = false;
+function showLock() {
+  if (locked) return;
+  locked = true;
+  $$('dialog[open]').forEach(open => { open.close(); open.remove(); });
+  $('#admin-tabs').hidden = true;
+  panel().innerHTML = `<form class="card lock-card" id="unlock-form" novalidate>
+      <div class="lock-icon" aria-hidden="true"></div>
+      <h2>Confirm it\u2019s you</h2>
+      <p class="muted">The admin dashboard can change every account and record, so enter your password again to open it.
+        You will be asked again after 15 minutes without activity.</p>
+      <div class="alert alert-error" id="unlock-error" role="alert" hidden></div>
+      <div class="field"><label for="unlock-email">Account</label><input id="unlock-email" type="email" value="${esc(data.me.email)}" autocomplete="username" readonly></div>
+      <div class="field"><label for="unlock-password">Password</label><input id="unlock-password" name="password" type="password" autocomplete="current-password" maxlength="200" required></div>
+      <button class="btn btn-primary btn-block" type="submit">Unlock dashboard</button>
+    </form>`;
+  const form = $('#unlock-form');
+  $('#unlock-password').focus();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const password = $('#unlock-password').value;
+    const error = $('#unlock-error');
+    if (!password) { error.textContent = 'Enter your password.'; error.hidden = false; return; }
+    const button = $('button[type=submit]', form);
+    button.disabled = true;
+    try {
+      await api.post('/api/admin-unlock', { password });
+      locked = false;
+      $('#admin-tabs').hidden = false;
+      await openDashboard();
+    } catch (err) { error.textContent = err.message; error.hidden = false; button.disabled = false; $('#unlock-password').select(); }
+  });
+}
+document.addEventListener('admin-locked', showLock);
+
+async function openDashboard() {
+  try {
+    data.kb = data.kb || await api.get('/api/knowledge');
+    await loadAll();
+  } catch (error) {
+    if (!locked) panel().innerHTML = `<div class="alert alert-error">${esc(error.message)}</div>`;
+    return;
+  }
+  showTab(location.hash.slice(1) || 'overview');
+}
+
 (async () => {
   data.me = await initHeader();
   if (!data.me) { location.href = '/login?next=/admin'; return; }
   if (data.me.role !== 'admin') { location.href = '/app'; return; }
-  try {
-    data.kb = await api.get('/api/knowledge');
-    await loadAll();
-  } catch (error) { panel().innerHTML = `<div class="alert alert-error">${esc(error.message)}</div>`; return; }
   $('#admin-tabs').addEventListener('click', event => { const tab = event.target.closest('[data-tab]'); if (tab) showTab(tab.dataset.tab); });
-  showTab(location.hash.slice(1) || 'overview');
+  await openDashboard();
 })();

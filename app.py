@@ -26,11 +26,11 @@ import uvicorn
 
 from models.accounts import (
     AdminAssessmentCreate, AdminAssessmentUpdate, AdminDatasetUpdate, AdminFolderCreate, AdminFolderUpdate,
-    AdminUserCreate, AdminUserUpdate, LoginIn, PasswordIn, ProfileIn, SignupIn,
+    AdminUnlockIn, AdminUserCreate, AdminUserUpdate, LoginIn, PasswordIn, ProfileIn, SignupIn,
 )
 from models.domain import AssessmentRequest, AssessmentResult, AssessmentScope, ProviderSettings, ServiceRecommendation
 from models.workspace import AssessmentCreate, AssessmentMove, AssessmentUpdate, FolderCreate, FolderRemoval, FolderRename
-from services.accounts import SESSION_DAYS, Accounts
+from services.accounts import ADMIN_UNLOCK_MINUTES, SESSION_DAYS, Accounts
 from services.config import Settings, load_dotenv
 from services.datasets import MAX_DATASET_BYTES, Datasets
 from services.evaluator import KnowledgeBase, RuleEvaluator
@@ -183,6 +183,12 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             raise HTTPException(status_code=403, detail="Admin access is required.")
         return user
 
+    def require_admin_unlocked(request: Request, user: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+        # The dashboard can change every record, so it asks for the admin's password again (428 tells the page to ask).
+        if not accounts.admin_unlocked(request.cookies.get(cookie_name)):
+            raise HTTPException(status_code=428, detail="Confirm your password to open the admin dashboard.")
+        return user
+
     def start_session(response: Response, user: dict[str, Any]) -> None:
         response.set_cookie(cookie_name, accounts.create_session(user["id"]), max_age=SESSION_DAYS * 86400,
                             httponly=True, secure=settings.cookie_secure, samesite="lax", path="/")
@@ -279,6 +285,8 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     @app.patch("/api/me")
     async def update_me(payload: ProfileIn, user: dict = Depends(require_user)) -> dict:
+        if not accounts.check_password(user["id"], payload.current_password):
+            raise HTTPException(status_code=400, detail="Your current password is incorrect.")
         return {"user": accounts.update_user(user["id"], name=payload.name, email=payload.email)}
 
     @app.post("/api/me/password")
@@ -412,7 +420,14 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     app.include_router(api)
 
     # Admin dashboard API --------------------------------------------------------
-    admin = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
+    @app.post("/api/admin-unlock")
+    async def admin_unlock(payload: AdminUnlockIn, request: Request, user: dict = Depends(require_admin)) -> dict:
+        if not accounts.check_password(user["id"], payload.password):
+            raise HTTPException(status_code=400, detail="That password is incorrect.")
+        accounts.unlock_admin(request.cookies.get(cookie_name))
+        return {"unlocked": True, "minutes": ADMIN_UNLOCK_MINUTES}
+
+    admin = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin_unlocked)])
 
     def ai_status() -> dict:
         return {"provider": ai.provider, "model": ai.model or DEFAULT_MODELS[ai.provider],

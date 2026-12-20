@@ -94,6 +94,7 @@ def test_server_side_ai_key_is_used_but_never_exposed(monkeypatch, tmp_path, sta
     application.state.accounts.create_user(ADMIN["email"], ADMIN["name"], ADMIN["password"], role="admin")
     with make_client(application) as admin:
         log_in(admin, ADMIN)
+        admin.post("/api/admin-unlock", json={"password": ADMIN["password"]})
         overview = admin.get("/api/admin/overview").json()
         assert overview["ai"]["provider"] == "claude" and "private-test-key" not in json.dumps(overview)
         check = admin.post("/api/admin/ai-test").json()
@@ -118,5 +119,6 @@ def test_missing_ai_key_falls_back_to_offline(monkeypatch, tmp_path):
     application.state.accounts.create_user(ADMIN["email"], ADMIN["name"], ADMIN["password"], role="admin")
     with make_client(application) as admin:
         log_in(admin, ADMIN)
+        admin.post("/api/admin-unlock", json={"password": ADMIN["password"]})
         ai = admin.get("/api/admin/overview").json()["ai"]
         assert ai["provider"] == "mock" and ai["missing_key"] is True

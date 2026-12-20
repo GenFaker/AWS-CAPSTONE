@@ -80,6 +80,7 @@ class PostgresWorkspace(PersistentWorkspace):
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 created_at TEXT NOT NULL, expires_at TEXT NOT NULL)''')
             connection.execute('CREATE INDEX IF NOT EXISTS idx_session_user ON sessions(user_id)')
+            connection.execute('ALTER TABLE sessions ADD COLUMN IF NOT EXISTS admin_verified_at TEXT')
             connection.execute('''CREATE TABLE IF NOT EXISTS folders (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL,
                 revision INTEGER NOT NULL DEFAULT 1)''')

@@ -54,4 +54,5 @@ def admin_client(application):
     application.state.accounts.create_user(ADMIN["email"], ADMIN["name"], ADMIN["password"], role="admin")
     with make_client(application) as active:
         log_in(active, ADMIN)
+        assert active.post("/api/admin-unlock", json={"password": ADMIN["password"]}).status_code == 200
         yield active
