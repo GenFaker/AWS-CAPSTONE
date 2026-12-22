@@ -1226,3 +1226,8 @@ details.answers:not([open]) > summary.card-head { border-bottom: 0; border-radiu
 .rail .topbar-inner { position: relative; z-index: 1; }
 @media (max-width: 720px) { .topbar.rail::after { background-size: 280px 280px; -webkit-mask-image: none; mask-image: none; opacity: .2; animation-name: rail-drift-x; } @keyframes rail-drift-x { to { background-position: -280px 140px; } } }
 @media (prefers-reduced-motion: reduce) { .topbar.rail::after { animation: none; } }
+
+.rail .sys-status { display: none; }
+.rail-back[hidden] { display: none; }
+.rail-back { margin-bottom: 4px; }
+

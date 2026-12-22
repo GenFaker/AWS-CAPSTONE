@@ -90,6 +90,7 @@ const ICONS = {
   how: '<circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5 3.5-5 3.5Z"/>',
   login: '<path d="M14 4h4.5a.5.5 0 0 1 .5.5v15a.5.5 0 0 1-.5.5H14M4 12h11M11 8l4 4-4 4"/>',
   start: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="M10 6 4 12l6 6M4 12h11a5 5 0 0 1 5 5v1"/>',
 };
 const icon = name => `<svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -117,12 +118,22 @@ function renderHeader(user) {
   header.innerHTML = `<div class="topbar-inner">
     <a class="brand" href="/" aria-label="AWS Web Advisory home" title="AWS Web Advisory">${LOGO}<span class="brand-text">AWS Web Advisory<small>secure · plan · launch</small></span></a>
     <nav class="nav-pill${user ? '' : ' guest'}" aria-label="Main">${pill}</nav>
-    <div class="nav-actions"><span class="sys-status" title="Service status and time (UTC)"><i aria-hidden="true"></i><b>Online</b><time data-clock></time></span>${actions}</div></div>`;
+    <div class="nav-actions"><a class="rail-link rail-back" href="#" data-rail-back hidden>${icon('back')}<span>Back</span></a>${actions}</div></div>`;
 
-  const clock = $('[data-clock]', header);
-  const tick = () => { clock.textContent = new Date().toISOString().slice(11, 16); };
-  tick();
-  setInterval(tick, 1000);
+  // The rail's Back button follows the page's own "back" link (advisory to assessment, step guide to
+  // advisory, assessment to its folder) and hides when the page has none.
+  const back = $('[data-rail-back]', header);
+  const syncBack = () => {
+    const link = $$('main a[href^="#/"]').find(a => a.textContent.trim().startsWith('\u2190'));
+    back.hidden = !link;
+    if (!link) return;
+    back.href = link.getAttribute('href');
+    back.title = link.textContent.replace('\u2190', '').trim();
+    back.setAttribute('aria-label', back.title);
+  };
+  syncBack();
+  const main = $('main');
+  if (main) new MutationObserver(syncBack).observe(main, { childList: true, subtree: true });
   $('#logout')?.addEventListener('click', async () => {
     try { await api.post('/api/auth/logout'); } finally { location.href = '/'; }
   });
