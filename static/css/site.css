@@ -1276,3 +1276,31 @@ dialog { border-top: 1px solid var(--border-strong); border-radius: var(--r); }
 .btn-primary, .mock-generate { background: var(--accent); border: 1px solid var(--accent); color: var(--accent-ink); box-shadow: none; text-shadow: none; filter: none; }
 .mock-generate { display: inline-flex; align-items: center; height: 44px; padding: 0 22px; border-radius: var(--r-sm); font: 600 15px/1 var(--font); animation: none; }
 .tour-next .btn-primary { height: 44px; padding: 0 22px; font-size: 15px; }
+
+/* Inset canvas, like Canva: the rail and a thin outer frame form one darker shell, and every page
+   sits in a rounded inner panel. The frame is a fixed, click-through mask, so page scrolling,
+   anchors and every control work exactly as before. */
+:root { --shell: #07090c; --gap: 10px; --canvas-r: 16px; }
+html { background: var(--shell); }
+.topbar.rail, .topbar.rail.scrolled, .topbar.rail.tucked { background: var(--shell); border-right: 0; }
+body::after { content: ""; position: fixed; z-index: 35; pointer-events: none;
+  top: var(--gap); right: var(--gap); bottom: var(--gap); left: var(--rail);
+  border: 1px solid var(--border); border-radius: var(--canvas-r);
+  box-shadow: 0 0 0 40px var(--shell); }
+main { padding-top: calc(56px + var(--gap)); }
+.home main { padding-top: var(--gap); }
+.footer { padding-bottom: calc(28px + var(--gap)); }
+.container { width: min(1120px, 100% - 64px - var(--gap) * 2); }
+.to-top { z-index: 45; right: calc(var(--gap) + 18px); bottom: calc(var(--gap) + 18px); }
+.toast { z-index: 50; }
+@media (max-width: 720px) {
+  :root { --gap: 6px; --canvas-r: 12px; }
+  body::after { top: var(--gap); right: var(--gap); left: var(--gap); bottom: 68px; }
+  .topbar.rail { border-top: 0; }
+  main { padding-top: calc(28px + var(--gap)); }
+  .footer { padding-bottom: 28px; }
+  .container { width: min(1120px, 100% - 40px); }
+  .to-top { right: 18px; bottom: 86px; }
+}
+@media (max-width: 1280px) { .hero .console pre { font-size: 12px; padding: 18px 18px 22px; overflow-x: hidden; } }
+
