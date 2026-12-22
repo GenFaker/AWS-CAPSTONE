@@ -2149,3 +2149,5 @@ body details.card.clarify .clarify-open { width: 76px; justify-content: center; 
 body details.card.clarify[open] .clarify-open { font-size: 0; background: #fff; border-color: #fff; color: #0b0b0b; }
 body details.card.clarify[open] .clarify-open::before { content: "Hide \25B4"; font: 600 12px/1 var(--font); }
 body details.card.clarify[open] .clarify-open::after { content: none; }
+.hero-v2 h1 { margin-top: 0; }
+
