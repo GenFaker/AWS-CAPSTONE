@@ -1427,3 +1427,59 @@ main { padding-top: calc(56px + var(--gap)); }
 .tour .mock-advisory { grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1.35fr); justify-content: stretch; }
 .tour .mock-advisory .m-step, .tour .mock-advisory .m-svcs span, .tour .mock-advisory .m-tasks span { min-width: 0; font-size: 13px; }
 @media (max-width: 1100px) { .tour .mock-advisory { grid-template-columns: 1fr; gap: 10px; } .tour .mock-advisory .m-links { display: none; } }
+
+/* Motion pass. Every entrance uses "from" keyframes only, so the resting state is always the
+   element's normal style: nothing can stay faded or tinted if an animation is skipped. */
+@keyframes m-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-pop { 0% { transform: scale(.9); } 60% { transform: scale(1.06); } }
+@keyframes m-grow { from { transform: scaleX(0); } }
+@keyframes m-drop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+
+/* Scroll reveal can never leave a section hidden: visible by default, animates when it enters */
+.reveal, .reveal:not(.in) { opacity: 1; transform: none; transition: none; }
+.reveal.in { animation: m-up .6s cubic-bezier(.2, .8, .2, 1); }
+
+/* Page and view entrance (SPA views re-render, so each new view eases in) */
+main > *, .view > * { animation: m-up .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+main > *:nth-child(2), .view > *:nth-child(2) { animation-delay: .05s; }
+main > *:nth-child(3), .view > *:nth-child(3) { animation-delay: .1s; }
+main > *:nth-child(4), .view > *:nth-child(4) { animation-delay: .15s; }
+.hero .eyebrow, .hero h1, .hero .lead, .hero .hero-actions, .hero .hero-facts, .hero .console { animation: m-up .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+.hero h1 { animation-delay: .06s; } .hero .lead { animation-delay: .12s; } .hero .hero-actions { animation-delay: .18s; }
+.hero .hero-facts { animation-delay: .24s; } .hero .console { animation-delay: .2s; }
+
+/* Stat tiles rise one after another */
+.stats > * { animation: m-up .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.stats > *:nth-child(2) { animation-delay: .06s; } .stats > *:nth-child(3) { animation-delay: .12s; } .stats > *:nth-child(4) { animation-delay: .18s; }
+
+/* Step route: the orange line draws in */
+.station.done::before, .station.current::before { transform-origin: left; animation: m-grow .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+.station:nth-child(3)::before { animation-delay: .12s; } .station:nth-child(4)::before { animation-delay: .24s; }
+.station.current .stop { animation: m-pop .5s ease-out .3s backwards; }
+
+/* Hover and press feedback */
+.btn { transition: transform .15s ease, background-color .15s, border-color .15s, color .15s; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(.98); }
+.rail-link .rail-icon, .rail-link svg { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+.rail-link:hover .rail-icon, .rail-link:hover svg { transform: translateY(-2px); }
+.folder-list > *, .tour .tour-track button, .stats > * { transition: transform .2s ease, border-color .15s, background-color .15s; }
+.folder-list > *:hover, .tour .tour-track button:hover { transform: translateX(2px); }
+.card.service { transition: border-color .2s; }
+.card.service:hover { border-color: var(--border-strong); }
+
+/* Opening things */
+.service:not(.minimized) .svc-body { animation: m-up .3s ease-out; }
+.menu-panel:not([hidden]), #settings-menu:not([hidden]) { animation: m-drop .18s ease-out; transform-origin: top left; }
+details[open] > :not(summary) { animation: m-fade .25s ease-out; }
+.sg-task.done .sg-done-toggle { animation: m-pop .35s ease-out; }
+.sg-progress progress { transition: none; }
+.toast { animation: m-up .3s cubic-bezier(.2, .8, .2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal.in, main > *, .view > *, .hero .eyebrow, .hero h1, .hero .lead, .hero .hero-actions, .hero .hero-facts, .hero .console, .stats > *,
+  .station.done::before, .station.current::before, .station.current .stop, .service:not(.minimized) .svc-body, .menu-panel, #settings-menu,
+  details[open] > :not(summary), .sg-task.done .sg-done-toggle, .toast { animation: none !important; }
+  .btn:hover, .folder-list > *:hover, .tour .tour-track button:hover, .rail-link:hover svg { transform: none; }
+}
