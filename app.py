@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parent
 PAGES = ROOT / "static" / "pages"
 FINISHED = "This assessment is finished and its advisory is saved. Start a new assessment for a separate change."
 MAX_BODY_BYTES = 256 * 1024  # Fits 20,000-character notes, including escaped Unicode.
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
