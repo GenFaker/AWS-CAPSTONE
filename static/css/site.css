@@ -1968,3 +1968,12 @@ details.card:not(.answers):not(.clarify) > summary.card-head h3 { flex: 1; font:
 details.card:not(.answers):not(.clarify) > summary.card-head::after { content: ""; width: 7px; height: 7px; margin-right: 6px; border-right: 1.5px solid rgba(255, 255, 255, .5); border-bottom: 1.5px solid rgba(255, 255, 255, .5); transform: rotate(-45deg); transition: transform .2s; }
 details.card:not(.answers):not(.clarify)[open] > summary.card-head::after { transform: rotate(45deg); }
 .svc-list .badge, .risk .badge { border-radius: 999px; }
+/* Details by service: separate glass cards with breathing room (row style kept) */
+.svc-list { gap: 12px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.svc-list > .card.service { border: 1px solid var(--glass-line); border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 16px 40px -28px rgba(0, 0, 0, .8); transition: border-color .15s; }
+.svc-list > .card.service:hover { border-color: rgba(255, 255, 255, .14); }
+.svc-list > .card.service + .card.service::before { content: none; }
+.svc-list > .card.service > .card-head { min-height: 64px; padding-top: 16px; padding-bottom: 16px; }
+.svc-list > .card.service > .card-head::before { top: 50%; transform: translateY(-50%); }
+.svc-list > .card.service:not(.minimized) { background: rgba(18, 23, 27, .82); border-color: rgba(255, 255, 255, .14); }
+.svc-list > .card.service:not(.minimized) > .card-head::before { top: 24px; transform: none; }
