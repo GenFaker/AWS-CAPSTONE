@@ -470,12 +470,12 @@ function stepGuide(report, id) {
         <progress max="${total}" value="0" data-sg-bar aria-label="Tasks done"></progress></div>
       <ol class="sg-steps">${stages.map((stage, index) => `<li><button type="button" class="sg-jump tone-${stage.tone}${index ? '' : ' current'}" data-sg-jump="sg-step-${index + 1}" aria-controls="sg-step-${index + 1}" aria-current="${index ? 'false' : 'step'}">
         <span class="sg-num">${index + 1}</span><span class="grow"><strong>${esc(stage.title)}</strong><small data-sg-count="${index + 1}">0 of ${stage.tasks.length} done</small></span></button></li>`).join('')}</ol>
-      <p class="sg-tip">Your ticks are saved in this browser, so you can come back and carry on.</p>
+      <p class="sg-tip">Your progress is saved in this browser.</p>
     </aside>`;
   const steps = stages.map((stage, index) => `<section class="sg-step tone-${stage.tone}" id="sg-step-${index + 1}" data-sg-step="${index + 1}"${index ? ' hidden' : ''}>
       <header class="sg-step-head"><span class="sg-num sg-num-lg">${index + 1}</span>
         <div class="grow"><span class="sg-kicker">Step ${index + 1} of ${stages.length}</span><h2>${esc(stage.title)}</h2><p>${esc(stage.lead)}</p>
-          <p class="sg-todo">Do each task below, then tick its box. This step is finished when all ${stage.tasks.length} ${stage.tasks.length === 1 ? 'task is' : 'tasks are'} ticked.</p></div>
+          <p class="sg-todo">When you finish a task, click "Mark as done".</p></div>
         <span class="sg-step-count" data-sg-stepcount="${index + 1}">0/${stage.tasks.length}</span></header>
       ${stage.branches.map(({ service, risks }) => `<div class="sg-service">
         <h3>${esc(service.name)}<span>${risks.length} ${risks.length === 1 ? 'task' : 'tasks'}</span></h3>
@@ -492,16 +492,11 @@ function stepGuide(report, id) {
               <button type="button" class="sg-more" data-risk="${riskAnchor(service, risk)}">Full details${watching ? ` · ${watching} to watch` : ''} <span aria-hidden="true">&rarr;</span></button></div></div>
           </li>`;
         }).join('')}</ul></div>`).join('')}
-      <div class="sg-finished" data-sg-finished hidden><span class="sg-finished-mark" aria-hidden="true">&#10003;</span><div><strong>Step ${index + 1} finished</strong><p>${index < stages.length - 1 ? `Every task here is ticked. Move on to step ${index + 2}: ${esc(stages[index + 1].title)}.` : 'Every task here is ticked. This was the last step, so check the others are finished too.'}</p></div></div>
       <footer class="sg-step-foot">${index ? `<button type="button" class="btn" data-sg-jump="sg-step-${index}"><span aria-hidden="true">&larr;</span> Step ${index}</button>` : '<span></span>'}
         ${index < stages.length - 1 ? `<button type="button" class="btn btn-primary" data-sg-jump="sg-step-${index + 2}">Next: ${esc(stages[index + 1].title)} <span aria-hidden="true">&rarr;</span></button>`
           : `<a class="btn" href="#/r/${esc(id)}">Back to the advisory</a>`}</footer>
     </section>`).join('');
-  const howTo = `<section class="card sg-howto" aria-label="How to use this guide"><h2>How to use this guide</h2><ol>
-      <li><b>1</b><span><strong>Open a step</strong>Start with step 1 on the left. Steps are in the order to do them.</span></li>
-      <li><b>2</b><span><strong>Do each task</strong>Make the change in AWS, then tick the task's box or press "Mark as done".</span></li>
-      <li><b>3</b><span><strong>Finish the step</strong>When every task in a step is ticked, the step shows as finished. Then go to the next one.</span></li></ol></section>`;
-  return `${howTo}<div class="sg">${nav}<div class="sg-main">${steps}</div></div>`;
+  return `<div class="sg">${nav}<div class="sg-main">${steps}</div></div>`;
 }
 
 function initStepGuide(reportId) {
@@ -523,7 +518,6 @@ function initStepGuide(reportId) {
       $(`[data-sg-count="${step.dataset.sgStep}"]`, root).textContent = `${finished} of ${inStep.length} done`;
       $(`[data-sg-stepcount="${step.dataset.sgStep}"]`, root).textContent = `${finished}/${inStep.length}`;
       step.classList.toggle('complete', finished === inStep.length);
-      $('[data-sg-finished]', step).hidden = finished !== inStep.length;
       $(`[data-sg-jump="${step.id}"]`, root).classList.toggle('complete', finished === inStep.length);
     });
   };
