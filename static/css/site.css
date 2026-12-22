@@ -1503,3 +1503,6 @@ details[open] > :not(summary) { animation: m-fade .25s ease-out; }
 .tour.console .mock-folder, .tour.console .mock-folder .mock-tab, .tour.console .mock-ask, .tour.console .mock-tally,
 .tour.console .m-step, .tour.console .m-svcs span, .tour.console .m-tasks span { background: #0c1117; }
 .tour .mock-tree .now::before { background: #05070a; }
+
+/* Tour timer bar is driven by home.js; CSS keeps it static */
+.tour .tour-track button .tour-seg i, .tour .tour-track button[aria-selected="true"] .tour-seg i { animation: none !important; opacity: 1; }

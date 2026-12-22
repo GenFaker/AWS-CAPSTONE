@@ -2,36 +2,44 @@
 'use strict';
 
 (() => {
-  // How it works: a tour that advances when the active stop's progress bar fills (a CSS animation),
-  // pauses while the pointer or focus is on it, and lets visitors jump to any stop.
+  // How it works: a tour that moves to the next stop every few seconds, always, with a timer bar
+  // under the active stop. Clicking (or arrow keys on) a stop jumps there and the tour carries on
+  // from it. The timer runs in JavaScript, so hover, focus, scrolling and the device's
+  // reduced-motion setting can't leave it stuck.
   const tour = $('[data-tour]');
   if (tour) {
+    const DWELL = 6000;
     const stops = $$('[role="tab"]', tour);
-    const show = (stop, focus = false) => {
-      const at = stops.indexOf(stop);
-      stops.forEach((other, i) => {
-        const on = other === stop;
-        other.setAttribute('aria-selected', String(on));
-        other.tabIndex = on ? 0 : -1;
-        other.classList.toggle('seen', i < at);
-        document.getElementById(other.getAttribute('aria-controls')).hidden = !on;
+    let current = 0;
+    let startedAt = performance.now();
+    const show = (index, focus = false) => {
+      current = (index + stops.length) % stops.length;
+      startedAt = performance.now();
+      stops.forEach((stop, i) => {
+        const on = i === current;
+        stop.setAttribute('aria-selected', String(on));
+        stop.tabIndex = on ? 0 : -1;
+        stop.classList.toggle('seen', i < current);
+        $('.tour-seg i', stop).style.transform = 'scaleX(0)';
+        document.getElementById(stop.getAttribute('aria-controls')).hidden = !on;
       });
-      $('[data-tour-path]', tour).textContent = stop.dataset.path;
-      if (focus) stop.focus();
+      $('[data-tour-path]', tour).textContent = stops[current].dataset.path;
+      if (focus) stops[current].focus();
     };
     stops.forEach((stop, index) => {
-      stop.addEventListener('click', () => show(stop));
+      stop.addEventListener('click', () => show(index));
       stop.addEventListener('keydown', event => {
-        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-        if (step) { event.preventDefault(); show(stops[(index + step + stops.length) % stops.length], true); }
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (step) { event.preventDefault(); show(index + step, true); }
       });
-      $('.tour-seg i', stop).addEventListener('animationend', () => show(stops[(index + 1) % stops.length]));
     });
-    const pause = on => tour.classList.toggle('paused', on);
-    tour.addEventListener('pointerenter', () => pause(true));
-    tour.addEventListener('pointerleave', () => pause(tour.contains(document.activeElement)));
-    tour.addEventListener('focusin', () => pause(true));
-    tour.addEventListener('focusout', event => pause(tour.contains(event.relatedTarget) || tour.matches(':hover')));
-    show(stops[0]);
+    const tick = now => {
+      const progress = Math.min(1, (now - startedAt) / DWELL);
+      $('.tour-seg i', stops[current]).style.transform = `scaleX(${progress})`;
+      if (progress >= 1) show(current + 1);
+      requestAnimationFrame(tick);
+    };
+    show(0);
+    requestAnimationFrame(tick);
   }
 })();
