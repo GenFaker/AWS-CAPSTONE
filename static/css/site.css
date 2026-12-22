@@ -1205,3 +1205,11 @@ details.answers:not([open]) > summary.card-head { border-bottom: 0; border-radiu
 @media (max-width: 640px) { details.answers > summary.card-head { padding: 14px 16px; } .details-title { margin-top: 32px; font-size: 18px; } }
 .service .card-head { align-items: center; padding: 18px 24px; }
 
+
+/* Rail on the left */
+@media (min-width: 721px) {
+  body, body.home, body.auth-page { padding: 0 0 0 var(--rail); }
+  .topbar.rail { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--border); }
+  .rail .menu-panel { right: auto; left: calc(100% + 14px); }
+  .to-top, .toast { right: 22px; }
+}
