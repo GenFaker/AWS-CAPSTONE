@@ -1993,3 +1993,89 @@ details.card:not(.answers):not(.clarify)[open] > summary.card-head::after { tran
 .stack > details.answers + details.answers::before { content: none; }
 .stack > details.answers > summary.card-head { min-height: 60px; }
 .stack > details.answers[open] { background: rgba(18, 23, 27, .82); border-color: rgba(255, 255, 255, .14); }
+
+/* ================= One button system for every page (final layer) =================
+   Every .btn is a pill. Primary = white, default = glass, danger = red-tinted glass.
+   Sizes: sm 30px, default 36px, lg 42px. Declared with body-level specificity so the
+   many earlier design layers can no longer change a button's shape per page. */
+body .btn, body .btn:hover, body .btn-pill, body .btn-white, body .btn-glass,
+body .home .tour-next .btn, body .auth-page .btn, body.auth-page .btn, body .tour-next .btn, body .guide-card .btn, body .hero .btn, body .nav-actions .btn, body .empty .btn, body .step-nav .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 16px; border-radius: 999px;
+  font: 600 13.5px/1 var(--font); letter-spacing: -.005em; text-transform: none; text-decoration: none; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, .1); background: rgba(60, 74, 78, .32); color: #fff; box-shadow: none; text-shadow: none; filter: none;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: background-color .15s, border-color .15s, color .15s, box-shadow .2s, transform .15s var(--ease-out);
+}
+body .btn:hover, body .home .tour-next .btn:hover, body .tour-next .btn:hover, body .guide-card .btn:hover, body .hero .btn:hover { background: rgba(72, 88, 92, .52); border-color: rgba(255, 255, 255, .18); color: #fff; transform: none; }
+body .btn:active { transform: scale(.97); }
+body .btn:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: 2px; }
+body .btn:disabled, body .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; transform: none; }
+
+/* Primary: white pill */
+body .btn-primary, body .btn-white, body .auth-page .btn-primary, body.auth-page .btn-primary, body .home .tour-next .btn-primary, body .tour-next .btn-primary, body .guide-card .btn-primary, body .step-nav .btn-primary, body .hero .btn-primary {
+  background: #fff; border-color: #fff; color: #0b0b0b; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body .btn-primary:hover, body .btn-white:hover, body .auth-page .btn-primary:hover, body.auth-page .btn-primary:hover, body .home .tour-next .btn-primary:hover, body .tour-next .btn-primary:hover, body .guide-card .btn-primary:hover, body .step-nav .btn-primary:hover {
+  background: #fff; border-color: #fff; color: #0b0b0b; box-shadow: 0 8px 24px rgba(255, 255, 255, .16);
+}
+
+/* Danger: red-tinted glass, solid red for the confirm button in dialogs */
+body .btn-danger, body .btn.danger { background: rgba(255, 90, 95, .1); border-color: rgba(255, 107, 107, .3); color: #ff8a8e; }
+body .btn-danger:hover, body .btn.danger:hover { background: rgba(255, 90, 95, .18); border-color: rgba(255, 107, 107, .5); color: #ffb0b3; }
+body dialog .btn-danger[type="submit"], body dialog .btn-danger[value="ok"] { background: #ff5a5f; border-color: #ff5a5f; color: #fff; }
+body dialog .btn-danger[type="submit"]:hover, body dialog .btn-danger[value="ok"]:hover { background: #ff6f73; border-color: #ff6f73; box-shadow: 0 8px 24px rgba(255, 90, 95, .25); }
+
+/* Ghost */
+body .btn-ghost { background: transparent; border-color: rgba(255, 255, 255, .12); }
+
+/* Sizes */
+body .btn-sm, body .btn.btn-sm { height: 30px; padding: 0 12px; font-size: 12.5px; }
+body .btn-lg, body .btn.btn-lg, body .btn-pill, body .tour-next .btn, body .guide-card .btn-lg { height: 42px; padding: 0 22px; font-size: 14px; }
+body .btn-block, body .auth-page .btn-block, body.auth-page .btn-block { display: flex; width: 100%; height: 40px; }
+body label.btn { cursor: pointer; }
+
+/* Other controls that act like buttons */
+.svc-act, .svc-menu, .plan-btn { border-radius: 999px; }
+.menu-panel { border-radius: 14px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(14, 18, 21, .92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.menu-panel a, .menu-logout { border-radius: 10px; }
+.menu-panel a:hover, .menu-panel a:focus-visible, .menu-logout:hover, .menu-logout:focus-visible { background: rgba(255, 255, 255, .06); }
+.sg-more { color: rgba(255, 255, 255, .7); }
+.sg-more:hover { color: #fff; }
+
+/* Admin tabs: segmented glass pills */
+.tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); max-width: 100%; }
+.tabs button { height: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 999px; color: rgba(255, 255, 255, .6); font: 600 13px var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.tabs button:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+.tabs button[aria-selected="true"] { background: #fff; color: #0b0b0b; border: 0; }
+.tabs button[aria-selected="true"] .count { color: rgba(0, 0, 0, .5); }
+
+/* Text links in the glass style: white, underline on hover (no more blue) */
+main a:not(.btn):not(.rail-link):not(.brand) { color: rgba(255, 255, 255, .78); }
+main a:not(.btn):not(.rail-link):not(.brand):hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Badges and chips as pills everywhere */
+.badge, .chip, .pill { border-radius: 999px; }
+
+/* Dialogs as glass cards */
+dialog { border-radius: 20px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(14, 18, 21, .9); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .8); }
+dialog::backdrop { background: rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+/* Auth form sits inside the glass card: no second blurred panel behind the fields */
+body.auth-page .narrow .card, body.auth-page .narrow form { background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-left: 0; padding-right: 0; }
+/* Rail: white current tile and white "Get started", matching the white active state */
+body .rail-link[aria-current="page"] .rail-icon { background: rgba(255, 255, 255, .12); color: #fff; }
+body .rail-cta .rail-icon { background: #fff; color: #0b0b0b; }
+body .rail-cta:hover .rail-icon { background: #fff; box-shadow: 0 6px 18px rgba(255, 255, 255, .2); }
+.tour .mock-new, .tour .mock-new b, .tour .mock-folder.new, .tour .mock-new::before { color: #fff; }
+
+.tour .mock-folder.is-new span { color: rgba(255, 255, 255, .8); }
+
+.lock-icon { border-radius: 12px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); }
+.lock-icon::before { border-color: #fff; border-radius: 6px 6px 0 0; }
+.lock-icon::after { background: #fff; border-radius: 3px; }
+/* Tables (admin): white hover tint, tighter cells so the actions fit, pill actions */
+table tbody tr:hover, .table tbody tr:hover, tbody tr:hover td { background: rgba(255, 255, 255, .035); }
+.table-wrap { border-radius: 16px; }
+.table-wrap table th, .table-wrap table td { padding-left: 12px; padding-right: 12px; }
+td.actions { white-space: nowrap; width: 1%; }
+td.actions .btn + .btn { margin-left: 6px; }
