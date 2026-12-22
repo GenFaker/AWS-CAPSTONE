@@ -1,69 +1,69 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-<path d="M280 160 L240 160 L240 200" stroke="#ff9900" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M400 200 L440 200 L440 160 L480 160" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M600 440 L440 440 L440 360" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M80 400 L80 480 L40 480 L40 440" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M440 440 L440 400 L360 400 L360 560" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M560 280 L680 280 L680 200 L640 200" stroke="#ff9900" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M440 240 L440 360 L400 360 L400 440" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M560 280 L600 280 L600 160 L680 160" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M440 360 L440 320 L600 320 L600 280" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M520 520 L640 520 L640 640 L480 640 L480 680" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M440 120 L520 120 L520 40" stroke="#ff9900" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M320 600 L480 600 L480 680" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M600 320 L600 440 L680 440 L680 400" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M160 160 L40 160 L40 40" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M240 80 L360 80 L360 40 L520 40 L520 200" stroke="#2dd4bf" stroke-opacity=".28" stroke-width="1.2"/>
-<path d="M320 120 L240 120 L240 40 L320 40" stroke="#ff9900" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M280 160 L240 160 L240 200" stroke="#cfcfcf" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M400 200 L440 200 L440 160 L480 160" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M600 440 L440 440 L440 360" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M80 400 L80 480 L40 480 L40 440" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M440 440 L440 400 L360 400 L360 560" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M560 280 L680 280 L680 200 L640 200" stroke="#cfcfcf" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M440 240 L440 360 L400 360 L400 440" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M560 280 L600 280 L600 160 L680 160" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M440 360 L440 320 L600 320 L600 280" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M520 520 L640 520 L640 640 L480 640 L480 680" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M440 120 L520 120 L520 40" stroke="#cfcfcf" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M320 600 L480 600 L480 680" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M600 320 L600 440 L680 440 L680 400" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M160 160 L40 160 L40 40" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M240 80 L360 80 L360 40 L520 40 L520 200" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M320 120 L240 120 L240 40 L320 40" stroke="#cfcfcf" stroke-opacity=".28" stroke-width="1.2"/>
 </g>
-<circle cx="280" cy="160" r="2.5" fill="#ff9900" fill-opacity=".5"/>
-<rect x="236" y="196" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#ff9900" stroke-opacity=".45"/>
-<circle cx="400" cy="200" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="476" y="156" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="600" cy="440" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="436" y="356" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="80" cy="400" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="36" y="436" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="440" cy="440" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="356" y="556" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="560" cy="280" r="2.5" fill="#ff9900" fill-opacity=".5"/>
-<rect x="636" y="196" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#ff9900" stroke-opacity=".45"/>
-<circle cx="440" cy="240" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="396" y="436" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="560" cy="280" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="676" y="156" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="440" cy="360" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="596" y="276" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="520" cy="520" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="476" y="676" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="440" cy="120" r="2.5" fill="#ff9900" fill-opacity=".5"/>
-<rect x="516" y="36" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#ff9900" stroke-opacity=".45"/>
-<circle cx="320" cy="600" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="476" y="676" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="600" cy="320" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="676" y="396" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="160" cy="160" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="36" y="36" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="240" cy="80" r="2.5" fill="#2dd4bf" fill-opacity=".5"/>
-<rect x="516" y="196" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#2dd4bf" stroke-opacity=".45"/>
-<circle cx="320" cy="120" r="2.5" fill="#ff9900" fill-opacity=".5"/>
-<rect x="316" y="36" width="8" height="8" rx="1.5" fill="#0b1526" stroke="#ff9900" stroke-opacity=".45"/>
-<path d="M-5 0h10M0 -5v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M-5 240h10M0 235v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M-5 480h10M0 475v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M235 0h10M240 -5v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M235 240h10M240 235v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M235 480h10M240 475v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M475 0h10M480 -5v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M475 240h10M480 235v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<path d="M475 480h10M480 475v10" stroke="#94b2d6" stroke-opacity=".3" stroke-width="1"/>
-<text x="60" y="92" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">us-east-1</text>
-<text x="420" y="132" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">10.0.1.0/24</text>
-<text x="172" y="300" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">sg-0a1f9c</text>
-<text x="540" y="372" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">443/tcp</text>
-<text x="80" y="532" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">arn:aws:s3:::assets</text>
-<text x="380" y="612" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">vpc-7e21</text>
-<text x="612" y="212" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">HTTPS</text>
-<text x="260" y="452" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#94b2d6" fill-opacity=".28">iam:PassRole</text>
+<circle cx="280" cy="160" r="2.5" fill="#cfcfcf" fill-opacity=".5"/>
+<rect x="236" y="196" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#cfcfcf" stroke-opacity=".45"/>
+<circle cx="400" cy="200" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="476" y="156" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="600" cy="440" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="436" y="356" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="80" cy="400" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="36" y="436" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="440" cy="440" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="356" y="556" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="560" cy="280" r="2.5" fill="#cfcfcf" fill-opacity=".5"/>
+<rect x="636" y="196" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#cfcfcf" stroke-opacity=".45"/>
+<circle cx="440" cy="240" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="396" y="436" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="560" cy="280" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="676" y="156" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="440" cy="360" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="596" y="276" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="520" cy="520" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="476" y="676" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="440" cy="120" r="2.5" fill="#cfcfcf" fill-opacity=".5"/>
+<rect x="516" y="36" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#cfcfcf" stroke-opacity=".45"/>
+<circle cx="320" cy="600" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="476" y="676" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="600" cy="320" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="676" y="396" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="160" cy="160" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="36" y="36" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="240" cy="80" r="2.5" fill="#ffffff" fill-opacity=".5"/>
+<rect x="516" y="196" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#ffffff" stroke-opacity=".45"/>
+<circle cx="320" cy="120" r="2.5" fill="#cfcfcf" fill-opacity=".5"/>
+<rect x="316" y="36" width="8" height="8" rx="1.5" fill="#0a0a0a" stroke="#cfcfcf" stroke-opacity=".45"/>
+<path d="M-5 0h10M0 -5v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M-5 240h10M0 235v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M-5 480h10M0 475v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M235 0h10M240 -5v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M235 240h10M240 235v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M235 480h10M240 475v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M475 0h10M480 -5v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M475 240h10M480 235v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<path d="M475 480h10M480 475v10" stroke="#a3a3a3" stroke-opacity=".3" stroke-width="1"/>
+<text x="60" y="92" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">us-east-1</text>
+<text x="420" y="132" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">10.0.1.0/24</text>
+<text x="172" y="300" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">sg-0a1f9c</text>
+<text x="540" y="372" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">443/tcp</text>
+<text x="80" y="532" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">arn:aws:s3:::assets</text>
+<text x="380" y="612" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">vpc-7e21</text>
+<text x="612" y="212" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">HTTPS</text>
+<text x="260" y="452" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10" letter-spacing=".5" fill="#a3a3a3" fill-opacity=".28">iam:PassRole</text>
 </svg>

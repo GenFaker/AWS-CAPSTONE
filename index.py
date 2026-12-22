@@ -78,11 +78,11 @@ def _startup_failed(error: Exception) -> FastAPI:
     message = _explain(error).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Setup needed</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1526;color:#e6edf5;font:16px/1.6 system-ui,sans-serif">
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0a;color:#f5f5f5;font:16px/1.6 system-ui,sans-serif">
 <main style="max-width:560px;padding:32px"><p style="color:#2dd4bf;font:600 12px monospace;letter-spacing:.08em">// SETUP NEEDED</p>
 <h1 style="margin:0 0 12px">The site is deployed but cannot start yet</h1>
-<p style="color:#8fa3bd">{message}</p>
-<p style="color:#8fa3bd;font-size:14px">After changing an environment variable in Vercel, redeploy for it to take effect.</p></main></body></html>"""
+<p style="color:#b5b5b5">{message}</p>
+<p style="color:#b5b5b5;font-size:14px">After changing an environment variable in Vercel, redeploy for it to take effect.</p></main></body></html>"""
     fallback = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     @fallback.api_route("/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
