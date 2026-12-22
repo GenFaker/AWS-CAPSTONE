@@ -1231,3 +1231,8 @@ details.answers:not([open]) > summary.card-head { border-bottom: 0; border-radiu
 .rail-back[hidden] { display: none; }
 .rail-back { margin-bottom: 4px; }
 
+
+.service > .card-head { cursor: pointer; user-select: none; transition: background-color .15s; }
+.service > .card-head:hover { background: #18202a; }
+.service > .card-head:hover .svc-min { color: var(--text); border-color: var(--accent); }
+

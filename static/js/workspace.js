@@ -647,6 +647,12 @@ function initServiceBar() {
   };
   const isOpen = id => !document.getElementById(id)?.classList.contains('minimized');
   $$('[data-svc-min]').forEach(button => button.addEventListener('click', () => setOpen(button.dataset.svcMin, !isOpen(button.dataset.svcMin))));
+  // The whole header row toggles its service, like the "things to clarify" panel above; the button stays for keyboards.
+  $$('.service > .card-head').forEach(head => head.addEventListener('click', event => {
+    if (event.target.closest('a, button, input, select, textarea')) return;
+    if (getSelection().toString()) return;
+    head.querySelector('[data-svc-min]')?.click();
+  }));
 }
 
 async function exportReport(id, format) {
