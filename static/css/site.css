@@ -1712,3 +1712,16 @@ main, .footer { position: relative; z-index: 1; }
 
 .guide-card, .tour-next { isolation: auto; z-index: auto; }
 
+
+/* Outer shell to match the glass + ASCII look: pure black, a tight 4px frame, a softer
+   18px panel corner and a faint hairline. The orange ambient glow and rail traces are off,
+   so the only texture on screen is the ASCII inside the panel. */
+:root { --shell: #000; --gap: 4px; --canvas-r: 18px; }
+html, .topbar.rail, .topbar.rail.scrolled, .topbar.rail.tucked { background: #000; }
+html::before { content: none; animation: none; }
+.topbar.rail::after { content: none; animation: none; }
+body::after { border-color: rgba(255, 255, 255, .07); box-shadow: 0 0 0 40px #000; }
+.rail-link { color: rgba(255, 255, 255, .62); }
+.rail-link:hover { color: #fff; }
+.rail-link[aria-current="page"] { color: #fff; }
+@media (max-width: 720px) { :root { --gap: 4px; --canvas-r: 16px; } }
