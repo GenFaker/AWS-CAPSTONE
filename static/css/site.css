@@ -2079,3 +2079,68 @@ table tbody tr:hover, .table tbody tr:hover, tbody tr:hover td { background: rgb
 .table-wrap table th, .table-wrap table td { padding-left: 12px; padding-right: 12px; }
 td.actions { white-space: nowrap; width: 1%; }
 td.actions .btn + .btn { margin-left: 6px; }
+
+/* ================= True glass (translucent, tinted, lit edge) =================
+   Panels were near-opaque dark (rgba(14,18,21,.72)) and read as matte. Glass is now a
+   light teal-grey tint you can see the ASCII sky through, with a strong blur, a lifted
+   top edge and a soft inner highlight. Code/preview areas inside stay darker glass. */
+:root {
+  --glass: linear-gradient(180deg, rgba(120, 140, 142, .20), rgba(78, 96, 98, .14));
+  --glass-open: linear-gradient(180deg, rgba(130, 150, 152, .26), rgba(86, 104, 106, .18));
+  --glass-deep: rgba(8, 12, 14, .42);
+  --glass-line: rgba(255, 255, 255, .11);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 0 0 1px rgba(255, 255, 255, .02), 0 24px 60px -30px rgba(0, 0, 0, .65);
+  --glass-blur: blur(22px) saturate(150%);
+}
+.ascii-sky { opacity: .85; }
+
+body .card, body .card.service, body .sg-nav, body .sg-step-head, body .sg-service, body .route, body .stat, body .stats > *,
+body .stack > details.answers, body .svc-list > .card.service, body details.card.clarify, body .tabs, body .table-wrap,
+body .hero-v2 .hero-facts, body .hero-tag, body .lock-card, body .finished, body .page-card {
+  background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-edge);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+body .stack > details.answers[open], body .svc-list > .card.service:not(.minimized) { background: var(--glass-open); border-color: rgba(255, 255, 255, .18); }
+body .stack > details.answers:hover, body .svc-list > .card.service:hover { border-color: rgba(255, 255, 255, .2); }
+
+/* Headers inside glass: a faint lighter band, not a dark slab */
+body .card-head, body .sg-progress, body .sg-service h3, body .card > header { background: rgba(255, 255, 255, .035); border-color: var(--glass-line); }
+body .stack > details.answers > summary.card-head, body .svc-list > .card.service > .card-head, body details.card.clarify > summary.card-head { background: transparent; }
+
+/* Darker glass for code, previews and fields (like the code block in the reference) */
+body .hero-v2 .glass-console, body .how-v2 .tour .tour-window, body .how-v2 .tour.console .tour-window {
+  background: linear-gradient(180deg, rgba(110, 130, 132, .18), rgba(70, 86, 88, .12)); border-color: var(--glass-line); box-shadow: var(--glass-edge);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+body .hero-v2 .glass-console pre, body .how-v2 .tour .tour-screens { background: var(--glass-deep); }
+body .glass-console .console-bar, body .how-v2 .tour .console-bar { background: rgba(255, 255, 255, .04); }
+body input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), body textarea, body select { background-color: rgba(6, 9, 11, .38); border-color: rgba(255, 255, 255, .1); }
+body .stack > details.answers .answer-list, body .svc-list .svc-body { background: transparent; }
+body .risk-body, body details.risk[open] { background: rgba(6, 9, 11, .22); }
+
+/* Buttons: glass default reads lighter, like the GitHub/Google pills */
+body .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger) { background: rgba(120, 140, 142, .22); border-color: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+body .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger):hover { background: rgba(140, 160, 162, .32); }
+body .svc-list > .card.service > .card-head .svc-min, body details.card.clarify .clarify-open { background: rgba(120, 140, 142, .22); border-color: rgba(255, 255, 255, .12); }
+
+/* Dialogs and menus */
+body dialog, body .menu-panel { background: linear-gradient(180deg, rgba(70, 84, 86, .62), rgba(40, 50, 52, .62)); border-color: rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(26px) saturate(150%); backdrop-filter: blur(26px) saturate(150%); box-shadow: var(--glass-edge), 0 40px 100px -20px rgba(0, 0, 0, .7); }
+
+/* Auth card: warmer dark glass like the reference sign-up card */
+body.auth-page .narrow { background: linear-gradient(180deg, rgba(40, 38, 36, .72), rgba(22, 21, 20, .78)); border: 1px solid rgba(255, 255, 255, .1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 30px 80px -20px rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%); }
+body.auth-page input:not([type="checkbox"]) { background-color: rgba(255, 255, 255, .06); }
+/* A muted sky behind the app pages so the glass has colour to blur (like the reference) */
+body:not(.auth-page) .ascii-bg.ascii-sky { opacity: 1; background:
+  radial-gradient(120% 70% at 70% 0%, rgba(120, 150, 152, .34), transparent 60%),
+  radial-gradient(90% 60% at 10% 30%, rgba(90, 112, 118, .26), transparent 65%),
+  radial-gradient(80% 50% at 85% 85%, rgba(150, 128, 104, .16), transparent 70%),
+  linear-gradient(180deg, #1b2427 0%, #121a1c 45%, #0b0f11 100%); }
+/* The step-guide teaser keeps its rainbow edge over a glass fill */
+body .guide-card, body .home .tour-next { border: 1.5px solid transparent; background: linear-gradient(180deg, rgba(34, 44, 46, .88), rgba(18, 24, 26, .9)) padding-box, var(--rainbow) border-box; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+body .guide-card, body .home .tour-next { background: linear-gradient(180deg, rgba(30, 40, 42, .97), rgba(16, 22, 24, .98)) padding-box, var(--rainbow) border-box; }
+
+.hero, .hero-v2 { position: relative; z-index: 1; }
+body .hero .btn-white, body .hero .btn-primary, body .hero-v2 .btn-white { background: #fff; border-color: #fff; color: #0b0b0b; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body .hero .btn-white:hover, body .hero-v2 .btn-white:hover { background: #fff; color: #0b0b0b; box-shadow: 0 8px 24px rgba(255, 255, 255, .16); }
+body.auth-page .narrow { background: linear-gradient(180deg, rgba(36, 34, 32, .8), rgba(20, 19, 18, .86)); }
+
