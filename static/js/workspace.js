@@ -459,7 +459,7 @@ function planStages(report) {
 /* Dataset knowledge linked to a task: shown on the task itself so it is seen without opening anything. */
 const watchFor = (notes, service, risk) => (notes?.[service.service_id] || []).filter(note => note.risk_id === risk.id);
 
-const PRIORITY = { high: ['High priority', 'badge-red'], medium: ['Medium priority', 'badge-amber'], low: ['Low priority', ''] };
+const PRIORITY = { high: ['High priority', ''], medium: ['Medium priority', ''], low: ['Low priority', ''] };
 const taskKey = (service, risk) => `${service.service_id}:${risk.id}`;
 
 function stepGuide(report, id) {
@@ -468,11 +468,11 @@ function stepGuide(report, id) {
   const nav = `<aside class="card sg-nav" aria-label="Steps">
       <div class="sg-progress"><div class="spread"><strong data-sg-done>0 of ${total} done</strong><span class="muted small" data-sg-pct>0%</span></div>
         <progress max="${total}" value="0" data-sg-bar aria-label="Tasks done"></progress></div>
-      <ol class="sg-steps">${stages.map((stage, index) => `<li><button type="button" class="sg-jump tone-${stage.tone}" data-sg-jump="sg-step-${index + 1}">
+      <ol class="sg-steps">${stages.map((stage, index) => `<li><button type="button" class="sg-jump tone-${stage.tone}${index ? '' : ' current'}" data-sg-jump="sg-step-${index + 1}" aria-controls="sg-step-${index + 1}" aria-current="${index ? 'false' : 'step'}">
         <span class="sg-num">${index + 1}</span><span class="grow"><strong>${esc(stage.title)}</strong><small data-sg-count="${index + 1}">0 of ${stage.tasks.length} done</small></span></button></li>`).join('')}</ol>
-      <p class="sg-tip">Tick a task when it is done. Your ticks are saved on this device.</p>
+      <p class="sg-tip">Tick a task when it is done. Ticks are saved in this browser.</p>
     </aside>`;
-  const steps = stages.map((stage, index) => `<section class="card sg-step tone-${stage.tone}" id="sg-step-${index + 1}" data-sg-step="${index + 1}">
+  const steps = stages.map((stage, index) => `<section class="sg-step tone-${stage.tone}" id="sg-step-${index + 1}" data-sg-step="${index + 1}"${index ? ' hidden' : ''}>
       <header class="sg-step-head"><span class="sg-num sg-num-lg">${index + 1}</span>
         <div class="grow"><span class="sg-kicker">Step ${index + 1} of ${stages.length}</span><h2>${esc(stage.title)}</h2><p>${esc(stage.lead)}</p></div>
         <span class="sg-step-count" data-sg-stepcount="${index + 1}">0/${stage.tasks.length}</span></header>
@@ -481,18 +481,20 @@ function stepGuide(report, id) {
         <ul class="sg-tasks">${risks.map(risk => {
           const [label, tone] = PRIORITY[risk.severity] || [risk.severity, ''];
           const key = taskKey(service, risk);
-          const watch = watchFor(report.dataset_notes, service, risk)[0];
+          const watching = watchFor(report.dataset_notes, service, risk).length;
           return `<li class="sg-task" data-sg-task="${esc(key)}">
             <label class="sg-check"><input type="checkbox" data-sg-check="${esc(key)}"><span class="sr-only">Mark "${esc(risk.title)}" as done</span></label>
-            <div class="grow"><div class="sg-task-title"><strong>${esc(risk.title)}</strong><span class="badge ${tone}">${esc(label)}</span></div>
+            <div class="grow"><span class="sg-pri sg-pri-${esc(risk.severity)}">${esc(label)}</span>
+              <strong class="sg-task-name">${esc(risk.title)}</strong>
               <p>${esc(risk.action)}</p>
-              ${watch ? `<p class="sg-watch"><b>${watch.kind === 'finding' ? 'Watch for' : 'Also check'}:</b> ${esc(watch.excerpt)}</p>` : ''}</div>
-            <button type="button" class="sg-more" data-risk="${riskAnchor(service, risk)}">Details <span aria-hidden="true">&rarr;</span></button>
+              <button type="button" class="sg-more" data-risk="${riskAnchor(service, risk)}">Full details${watching ? ` · ${watching} to watch` : ''} <span aria-hidden="true">&rarr;</span></button></div>
           </li>`;
         }).join('')}</ul></div>`).join('')}
+      <footer class="sg-step-foot">${index ? `<button type="button" class="btn" data-sg-jump="sg-step-${index}"><span aria-hidden="true">&larr;</span> Step ${index}</button>` : '<span></span>'}
+        ${index < stages.length - 1 ? `<button type="button" class="btn btn-primary" data-sg-jump="sg-step-${index + 2}">Next: ${esc(stages[index + 1].title)} <span aria-hidden="true">&rarr;</span></button>`
+          : `<a class="btn" href="#/r/${esc(id)}">Back to the advisory</a>`}</footer>
     </section>`).join('');
-  return `<div class="sg">${nav}<div class="sg-main">${steps}
-    <p class="sg-foot muted small">This advisory is final. For a separate change, start a new assessment. <a href="#/r/${esc(id)}">Back to the advisory</a></p></div></div>`;
+  return `<div class="sg">${nav}<div class="sg-main">${steps}</div></div>`;
 }
 
 function initStepGuide(reportId) {
@@ -526,17 +528,21 @@ function initStepGuide(reportId) {
   });
   root.addEventListener('click', event => {
     const jump = event.target.closest('[data-sg-jump]');
-    if (jump) { const step = document.getElementById(jump.dataset.sgJump); step.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (jump) { show(jump.dataset.sgJump); return; }
     const more = event.target.closest('[data-risk]');
     if (more) { state.pendingRisk = more.dataset.risk; location.hash = `#/r/${reportId}`; }
   });
-  // The step in view is marked in the list on the left.
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (entry.isIntersecting) $$('[data-sg-jump]', root).forEach(jump => jump.classList.toggle('current', jump.dataset.sgJump === entry.target.id));
-    }), { rootMargin: '-30% 0px -60% 0px' });
-    $$('[data-sg-step]', root).forEach(step => observer.observe(step));
-  }
+  // One step at a time: the list on the left (or Next) switches which step is shown.
+  const show = stepId => {
+    $$('[data-sg-step]', root).forEach(step => { step.hidden = step.id !== stepId; });
+    $$('.sg-jump', root).forEach(tab => {
+      const on = tab.dataset.sgJump === stepId;
+      tab.classList.toggle('current', on);
+      tab.setAttribute('aria-current', on ? 'step' : 'false');
+    });
+    const top = root.getBoundingClientRect().top + window.scrollY - 110;
+    if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+  };
   sync();
 }
 
