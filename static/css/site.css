@@ -1506,3 +1506,18 @@ details[open] > :not(summary) { animation: m-fade .25s ease-out; }
 
 /* Tour timer bar is driven by home.js; CSS keeps it static */
 .tour .tour-track button .tour-seg i, .tour .tour-track button[aria-selected="true"] .tour-seg i { animation: none !important; opacity: 1; }
+
+/* Outer shell scan: a soft light sweeps left to right across the rail and frame only.
+   The inner panel is cut out of it with a mask, and it never takes clicks. */
+html::before {
+  content: ""; position: fixed; inset: 0; z-index: 41; pointer-events: none; box-sizing: border-box;
+  padding: var(--gap) var(--gap) var(--gap) var(--rail);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 153, 0, .05) 55%, rgba(255, 170, 60, .22) 92%, rgba(255, 200, 120, .4) 97%, transparent 100%) no-repeat;
+  background-size: 34% 100%; background-position: -60% 0;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: shell-scan 9s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+@keyframes shell-scan { 0% { background-position: -60% 0; } 65%, 100% { background-position: 160% 0; } }
+@media (max-width: 720px) { html::before { padding: var(--gap) var(--gap) 68px var(--gap); } }
+@media (prefers-reduced-motion: reduce) { html::before { animation-duration: 18s; } }
