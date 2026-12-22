@@ -1271,3 +1271,8 @@ progress::-webkit-progress-value { background: var(--accent); }
 .lock-card { border-top: 1px solid var(--border); }
 dialog { border-top: 1px solid var(--border-strong); border-radius: var(--r); }
 
+
+/* Every orange button looks exactly like the hero's: flat #FF9900, no glow, same type and height. */
+.btn-primary, .mock-generate { background: var(--accent); border: 1px solid var(--accent); color: var(--accent-ink); box-shadow: none; text-shadow: none; filter: none; }
+.mock-generate { display: inline-flex; align-items: center; height: 44px; padding: 0 22px; border-radius: var(--r-sm); font: 600 15px/1 var(--font); animation: none; }
+.tour-next .btn-primary { height: 44px; padding: 0 22px; font-size: 15px; }
