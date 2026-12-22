@@ -2307,3 +2307,40 @@ body tr.row-link .title-link::after { content: ""; position: absolute; inset: 0;
 body tr.row-link:hover td { background: rgba(255, 255, 255, .05); }
 body tr.row-link:hover .title-link { text-decoration: underline; text-underline-offset: 3px; }
 body tr.row-link:focus-within td { background: rgba(255, 255, 255, .07); }
+
+/* ===== Navigation rail: soft glowing smudge instead of blocky tiles ===== */
+body .rail .rail-link, body .rail .icon-btn.rail-link, body .rail .nav-pill a.rail-link {
+  position: relative; isolation: isolate; background: none; border-color: transparent; box-shadow: none;
+  color: rgba(255, 255, 255, .55); transition: color .35s ease;
+}
+body .rail .rail-link:hover, body .rail .nav-pill a.rail-link:hover, body .rail .icon-btn.rail-link:hover { background: none; color: rgba(255, 255, 255, .9); }
+body .rail .rail-link[aria-current="page"] { color: #fff; }
+body .rail .rail-link .rail-icon, body .rail .rail-link[aria-current="page"] .rail-icon, body .rail .rail-link:hover .rail-icon {
+  background: none; box-shadow: none; color: inherit; transform: none;
+}
+/* the smudge: a blurred, slightly off-centre light blob behind the icon */
+body .rail .rail-link::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: 42%;
+  width: 58px; height: 46px; translate: -50% -50%; border-radius: 50%;
+  background:
+    radial-gradient(closest-side at 42% 48%, rgba(255, 255, 255, .34), transparent 75%),
+    radial-gradient(closest-side at 62% 58%, rgba(150, 220, 255, .22), transparent 80%);
+  filter: blur(9px); opacity: 0; scale: .7;
+  transition: opacity .45s ease, scale .45s cubic-bezier(.2, .8, .2, 1);
+  pointer-events: none;
+}
+body .rail .rail-link:hover::before { opacity: .55; scale: .95; }
+body .rail .rail-link[aria-current="page"]::before { opacity: 1; scale: 1.05; }
+body .rail .rail-link[aria-current="page"] svg { filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)); }
+body .rail .rail-link:focus-visible { outline: none; }
+body .rail .rail-link:focus-visible::before { opacity: .8; scale: 1; }
+@media (prefers-reduced-motion: reduce) { body .rail .rail-link::before { transition: none; } }
+body .rail .rail-link::before {
+  width: 66px; height: 54px;
+  background:
+    radial-gradient(closest-side at 44% 46%, rgba(255, 255, 255, .62), rgba(255, 255, 255, .12) 60%, transparent 85%),
+    radial-gradient(closest-side at 64% 62%, rgba(140, 215, 255, .45), transparent 85%),
+    radial-gradient(closest-side at 32% 66%, rgba(200, 170, 255, .3), transparent 85%);
+  filter: blur(11px);
+}
+body .rail .rail-link:hover::before { opacity: .5; }
