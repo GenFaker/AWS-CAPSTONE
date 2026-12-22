@@ -1543,3 +1543,20 @@ html::before {
 @media (prefers-reduced-motion: reduce) { html::before { animation-duration: 40s; } }
 /* Scan in the background's own colour family: a light slate sheen, no orange */
 html::before { background-image: linear-gradient(90deg, rgba(160, 176, 192, .02) 0%, rgba(160, 176, 192, .04) 80%, rgba(175, 190, 205, .07) 96%, rgba(190, 205, 220, .11) 99.5%, transparent 100%); }
+/* Scan removed. Instead the shell has a slow ambient glow: two faint light pools that drift
+   and breathe over about a minute, only on the outer area (same mask as before). */
+html::before {
+  background-image:
+    radial-gradient(38% 55% at 50% 50%, rgba(255, 153, 0, .1), transparent 70%),
+    radial-gradient(42% 60% at 50% 50%, rgba(140, 165, 190, .1), transparent 70%);
+  background-size: 120% 120%, 120% 120%; background-repeat: no-repeat;
+  background-position: -40% 110%, 140% -10%;
+  opacity: 1;
+  animation: shell-ambient 48s ease-in-out infinite alternate;
+}
+@keyframes shell-ambient {
+  0% { background-position: -40% 110%, 140% -10%; opacity: .7; }
+  50% { background-position: 10% 60%, 90% 40%; opacity: 1; }
+  100% { background-position: -20% -10%, 130% 110%; opacity: .75; }
+}
+@media (prefers-reduced-motion: reduce) { html::before { animation: none; } }
