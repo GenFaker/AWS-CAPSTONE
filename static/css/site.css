@@ -1341,3 +1341,26 @@ main { padding-top: calc(56px + var(--gap)); }
 .svc-min, .service > .card-head:hover .svc-min, .clarify-open { font-size: 13px; }
 .clarify[open] .clarify-open::before { font-size: 13px; }
 .risk-dim { font-size: 12.5px; }
+
+/* Step guide instructions */
+.sg-howto { padding: 22px 24px; margin-bottom: 24px; }
+.sg-howto h2 { font-size: 17px; margin-bottom: 16px; }
+.sg-howto ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0; padding: 0; list-style: none; }
+.sg-howto li { display: flex; gap: 12px; align-items: flex-start; }
+.sg-howto b { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 153, 0, .12); border: 2px solid var(--accent); color: var(--accent-text); font: 700 13px var(--mono); }
+.sg-howto li span { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.sg-howto li strong { color: var(--text); font-size: 15px; }
+.sg-todo { margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: var(--r-sm); background: rgba(255, 153, 0, .06); color: var(--text); font-size: 14.5px; }
+.sg-task-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 14px; }
+.sg-task-actions .sg-more { margin-top: 0; }
+.sg-done-toggle { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); color: var(--text); font: 600 14px var(--font); cursor: pointer; transition: border-color .15s, background-color .15s; }
+.sg-done-toggle:hover { border-color: var(--accent); }
+.sg-done-toggle .when-done, .sg-task.done .sg-done-toggle .when-todo { display: none; }
+.sg-task.done .sg-done-toggle .when-done { display: inline; }
+.sg-task.done .sg-done-toggle { border-color: rgba(74, 222, 128, .45); background: rgba(74, 222, 128, .1); color: var(--ok); }
+.sg-finished { display: flex; gap: 14px; align-items: center; margin-top: 8px; padding: 16px 20px; border: 1px solid rgba(74, 222, 128, .35); border-radius: var(--r); background: rgba(74, 222, 128, .08); }
+.sg-finished[hidden] { display: none; }
+.sg-finished-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ok); color: #05210f; font-weight: 800; }
+.sg-finished strong { color: var(--ok); font-size: 16px; }
+.sg-finished p { color: var(--text); font-size: 14.5px; margin-top: 2px; }
+@media (max-width: 900px) { .sg-howto ol { grid-template-columns: 1fr; } }
