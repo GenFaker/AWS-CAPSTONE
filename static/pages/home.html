@@ -16,24 +16,22 @@
 </head>
 <body class="home" data-auto-header>
   <header class="topbar" id="site-header"></header>
-  <section class="hero">
-    <div class="container hero-grid">
-      <div>
-        <span class="eyebrow">// pre-launch security review</span>
-        <h1>Ship your website on AWS with the <em>gaps already closed</em>.</h1>
-        <p>Answer a short, guided checklist about the AWS services you plan to use. You get a step-by-step guide of what to fix before launch, with the official AWS instructions for every fix.</p>
-        <div class="row wrap hero-actions">
-          <a class="btn btn-primary btn-lg" href="/signup" data-guest>Start an assessment</a>
-          <a class="btn btn-primary btn-lg" href="/app" data-member hidden>Open my assessments</a>
-          <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
-        </div>
-        <ul class="hero-facts">
-          <li><strong>11</strong> AWS services</li>
-          <li><strong>5</strong> risk dimensions</li>
-          <li><strong>3</strong> framework mappings</li>
-        </ul>
+  <section class="hero hero-v2">
+    <div class="container hero-center">
+      <span class="hero-tag"><i aria-hidden="true"></i>Pre-launch security review for AWS websites</span>
+      <h1>Ship your website on AWS<br> with the gaps <em>already closed.</em></h1>
+      <p class="hero-sub">Answer a short, guided checklist about the AWS services you plan to use. Get a step-by-step guide of what to fix before launch, with the official AWS instructions for every fix.</p>
+      <div class="row wrap hero-actions">
+        <a class="btn btn-pill btn-white" href="/signup" data-guest>Start an assessment</a>
+        <a class="btn btn-pill btn-white" href="/app" data-member hidden>Open my assessments</a>
+        <a class="btn btn-pill btn-glass" href="#how">See how it works</a>
       </div>
-      <figure class="console" aria-label="Example advisory output">
+      <ul class="hero-facts">
+        <li><strong>11</strong> AWS services</li>
+        <li><strong>5</strong> risk dimensions</li>
+        <li><strong>3</strong> framework mappings</li>
+      </ul>
+      <figure class="console glass-console" aria-label="Example advisory output">
         <div class="console-bar"><i></i><i></i><i></i><span>advisory · example output</span></div>
         <pre><span class="ln"><span class="c-dim">$</span> advisory run <span class="c-dim">--scope</span> full-site</span>
 <span class="ln"><span class="c-dim">  scanning stated plan · 25 controls</span></span>
@@ -51,11 +49,24 @@
 
   <main>
     <div class="container">
-      <section class="section reveal" id="how">
-        <span class="eyebrow">// how to use it</span>
-        <h2>How it works</h2>
-        <p class="section-lead">Four stops from idea to advisory. The tour plays by itself, or pick a stop to look at it. The same four stops sit at the top of every assessment page, so you always know where you are.</p>
+      <section class="section how-v2" id="how">
+        <div class="how-head">
+          <h2>How it works</h2>
+          <p class="section-lead">Four stops from idea to advisory. The tour plays by itself, or pick a stop to look at it.</p>
+        </div>
         <div class="tour console" data-tour>
+          <div class="tour-card">
+            <div class="tour-card-inner">
+              <div class="tour-burst" aria-hidden="true"></div><span class="tour-burst-mark" aria-hidden="true"></span>
+              <div class="tour-card-head"><span>Your path</span><span class="tour-card-count"><b>4 stops</b><i class="tour-spin" aria-hidden="true"></i></span></div>
+              <div class="tour-track" role="tablist" aria-label="How it works">
+            <button type="button" role="tab" id="tour-tab-1" aria-controls="tour-1" aria-selected="true" data-path="/folders"><span class="tour-seg"><i></i></span><span class="tour-num">01</span><strong>Pick a folder</strong><small>Group website plans by client or project.</small><svg class="tour-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" role="tab" id="tour-tab-2" aria-controls="tour-2" aria-selected="false" data-path="/assessment/questions"><span class="tour-seg"><i></i></span><span class="tour-num">02</span><strong>Answer the steps</strong><small>A guided tree of short questions, one at a time.</small><svg class="tour-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" role="tab" id="tour-tab-3" aria-controls="tour-3" aria-selected="false" data-path="/assessment/review"><span class="tour-seg"><i></i></span><span class="tour-num">03</span><strong>Review and generate</strong><small>Check your answers, then create the advisory.</small><svg class="tour-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" role="tab" id="tour-tab-4" aria-controls="tour-4" aria-selected="false" data-path="/advisory"><span class="tour-seg"><i></i></span><span class="tour-num">04</span><strong>Follow the advisory</strong><small>A summary, then a step guide page of what to fix, in order.</small><svg class="tour-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+            </div>
+          </div>
           <div class="tour-window" aria-live="polite">
             <div class="console-bar" aria-hidden="true"><i></i><i></i><i></i><span>open <span class="c-dim">aws-web-advisory</span><b data-tour-path>/folders</b></span></div>
             <div class="tour-screens">
@@ -90,16 +101,10 @@
               </div>
             </div>
           </div>
-          <div class="tour-track" role="tablist" aria-label="How it works">
-            <button type="button" role="tab" id="tour-tab-1" aria-controls="tour-1" aria-selected="true" data-path="/folders"><span class="tour-seg"><i></i></span><span class="tour-num">01</span><strong>Pick a folder</strong><small>Group website plans by client or project.</small></button>
-            <button type="button" role="tab" id="tour-tab-2" aria-controls="tour-2" aria-selected="false" data-path="/assessment/questions"><span class="tour-seg"><i></i></span><span class="tour-num">02</span><strong>Answer the steps</strong><small>A guided tree of short questions, one at a time.</small></button>
-            <button type="button" role="tab" id="tour-tab-3" aria-controls="tour-3" aria-selected="false" data-path="/assessment/review"><span class="tour-seg"><i></i></span><span class="tour-num">03</span><strong>Review and generate</strong><small>Check your answers, then create the advisory.</small></button>
-            <button type="button" role="tab" id="tour-tab-4" aria-controls="tour-4" aria-selected="false" data-path="/advisory"><span class="tour-seg"><i></i></span><span class="tour-num">04</span><strong>Follow the advisory</strong><small>A summary, then a step guide page of what to fix, in order.</small></button>
-          </div>
         </div>
       </section>
 
-      <div class="tour-next reveal">
+      <div class="tour-next">
         <p><strong>That's all it takes.</strong> A free account, about ten minutes of questions, and no AWS credentials needed.</p>
         <a class="btn btn-primary" href="/signup" data-guest>Start an assessment</a>
         <a class="btn btn-primary" href="/app" data-member hidden>Open my assessments</a>

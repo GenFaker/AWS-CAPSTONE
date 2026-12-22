@@ -1725,3 +1725,100 @@ body::after { border-color: rgba(255, 255, 255, .07); box-shadow: 0 0 0 40px #00
 .rail-link:hover { color: #fff; }
 .rail-link[aria-current="page"] { color: #fff; }
 @media (max-width: 720px) { :root { --gap: 4px; --canvas-r: 16px; } }
+
+/* ================= Home v2: centred hero + "Your path" tour (glass + ASCII style) ================= */
+.btn-pill { height: 40px; padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.btn-white { background: #fff; color: #0b0b0b; border: 0; }
+.btn-white:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(255, 255, 255, .18); }
+.btn-glass { background: rgba(60, 74, 78, .35); color: #fff; border: 1px solid rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.btn-glass:hover { background: rgba(70, 86, 90, .5); border-color: rgba(255, 255, 255, .14); }
+.btn-pill:active { transform: scale(.97); }
+
+.hero.hero-v2 { padding: 96px 0 40px; background: none; border: 0; }
+.hero-v2::before, .hero-v2::after { content: none; }
+.hero-center { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero-tag { display: inline-flex; align-items: center; gap: 9px; height: 28px; padding: 0 12px 0 10px; border-radius: 999px; background: rgba(40, 58, 60, .3); border: 1px solid rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 12px/1 var(--mono); color: rgba(255, 255, 255, .7); }
+.hero-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.hero-v2 h1 { margin-top: 26px; font-size: clamp(34px, 5.2vw, 58px); line-height: 1.06; font-weight: 500; letter-spacing: -.04em; color: #fff; max-width: 900px; }
+.hero-v2 h1 em { font-style: normal; background: linear-gradient(90deg, #ffb347, #ff9900 45%, #ffcf7a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero-v2 .hero-sub { margin-top: 22px; max-width: 580px; font-size: 15.5px; line-height: 1.6; color: rgba(255, 255, 255, .55); }
+.hero-v2 .hero-actions { margin-top: 30px; justify-content: center; gap: 10px; }
+.hero-v2 .hero-facts { display: flex; gap: 0; margin-top: 34px; padding: 0; list-style: none; border: 1px solid rgba(255, 255, 255, .07); border-radius: 999px; background: rgba(20, 26, 30, .45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.hero-v2 .hero-facts li { display: flex; align-items: baseline; gap: 8px; padding: 10px 20px; font: 500 12px var(--mono); color: rgba(255, 255, 255, .45); text-transform: none; letter-spacing: 0; }
+.hero-v2 .hero-facts li + li { border-left: 1px solid rgba(255, 255, 255, .07); }
+.hero-v2 .hero-facts strong { font: 500 18px var(--font); color: #fff; letter-spacing: -.02em; }
+.hero-v2 .glass-console { width: min(720px, 100%); margin: 48px 0 0; text-align: left; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(14, 18, 21, .72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); overflow: hidden; }
+.hero-v2 .glass-console .console-bar { background: rgba(255, 255, 255, .03); border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.hero-v2 .glass-console pre { font-size: 13px; padding: 20px 24px 24px; overflow-x: auto; }
+
+/* How it works */
+.how-v2 { max-width: 776px; margin: 0 auto; padding-top: 56px; }
+.how-head { text-align: center; }
+.how-head h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.1; font-weight: 500; letter-spacing: -.035em; }
+.how-head .section-lead { margin: 14px auto 0; max-width: 520px; font-size: 14px; color: rgba(255, 255, 255, .5); }
+.how-v2 .tour, .how-v2 .tour.console { display: flex; flex-direction: column; gap: 16px; margin-top: 36px; grid-template-columns: none; }
+
+/* Rainbow-bordered path card */
+.tour-card { position: relative; padding: 1.5px; border-radius: 18px; background: var(--rainbow); }
+.tour-card::before { content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 20px; background: var(--rainbow); filter: blur(10px); opacity: .42; animation: rainbow-glow 6s ease-in-out infinite; }
+.tour-card-inner { position: relative; overflow: hidden; border-radius: 16.5px; background: #000; padding: 17px 18px 12px; }
+.tour-card-head { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: rgba(255, 255, 255, .42); }
+.tour-card-count { display: inline-flex; align-items: center; gap: 8px; }
+.tour-card-count b { font-weight: 500; color: rgba(255, 255, 255, .92); }
+.tour-spin { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .25); border-top-color: #fff; border-right-color: #fff; animation: tour-spin 2.4s linear infinite; }
+@keyframes tour-spin { to { transform: rotate(360deg); } }
+.tour-burst { position: absolute; left: 80%; top: 55%; width: 420px; height: 320px; transform: translate(-50%, -50%); pointer-events: none;
+  background:
+    repeating-conic-gradient(from 3deg, rgba(255, 255, 255, .5) 0 .35deg, transparent .35deg 17deg),
+    radial-gradient(rgba(255, 255, 255, .28) 1px, transparent 1.3px) 0 0 / 6px 6px;
+  -webkit-mask: radial-gradient(closest-side, #000 10%, rgba(0, 0, 0, .55) 45%, transparent 100%); mask: radial-gradient(closest-side, #000 10%, rgba(0, 0, 0, .55) 45%, transparent 100%);
+  opacity: .8; animation: burst-pulse 4s ease-in-out infinite; }
+@keyframes burst-pulse { 50% { opacity: .5; } }
+.tour-burst-mark { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); background: #fff url("/static/favicon.svg") center / 30px no-repeat; box-shadow: 0 0 40px rgba(255, 255, 255, .35); }
+
+/* Rows (the tabs) */
+.how-v2 .tour .tour-track, .how-v2 .tour.console .tour-track { position: relative; z-index: 1; order: 0; display: grid; gap: 4px; margin-top: 12px; border: 0; background: none; }
+.how-v2 .tour .tour-track button, .how-v2 .tour .tour-track button:hover, .how-v2 .tour .tour-track button[aria-selected="true"] {
+  display: grid; grid-template-columns: 24px auto 1fr 12px; align-items: center; column-gap: 12px; row-gap: 0; min-height: 40px; padding: 6px 4px; border: 0; border-radius: 10px; background: transparent; transform: none; text-align: left; color: rgba(255, 255, 255, .62); width: max-content; max-width: 100%; }
+.how-v2 .tour .tour-track button:hover { color: rgba(255, 255, 255, .9); }
+.how-v2 .tour .tour-num { grid-row: auto; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .7); font: 600 10.5px/1 var(--mono); }
+.how-v2 .tour .tour-track button.seen .tour-num { background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .7); }
+.how-v2 .tour .tour-track button[aria-selected="true"] { color: #fff; }
+.how-v2 .tour .tour-track button[aria-selected="true"] .tour-num { background: #fff; color: #000; }
+.how-v2 .tour .tour-track strong { align-self: center; font-size: 13.5px; font-weight: 500; color: inherit; }
+.how-v2 .tour .tour-track button:not([aria-selected="true"]) strong { color: inherit; }
+.how-v2 .tour .tour-track small, .how-v2 .tour.console .tour-track small { grid-column: auto; font-size: 13px; color: rgba(255, 255, 255, .4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.how-v2 .tour .tour-track button[aria-selected="true"] small { color: rgba(255, 255, 255, .62); }
+.tour-chev { width: 11px; height: 11px; opacity: 0; transition: transform .2s, opacity .2s; }
+.how-v2 .tour .tour-track button[aria-selected="true"] .tour-chev { opacity: .45; }
+.how-v2 .tour .tour-track button:hover .tour-chev { opacity: 1; transform: translateX(3px); }
+.how-v2 .tour .tour-seg { order: 9; grid-column: 2 / -1; display: none; height: 2px; margin: 6px 0 0; background: rgba(255, 255, 255, .12); border-radius: 2px; }
+.how-v2 .tour .tour-track button[aria-selected="true"] .tour-seg { display: block; }
+.how-v2 .tour .tour-seg i { background: #fff; }
+
+/* Preview window as a glass card */
+.how-v2 .tour .tour-window, .how-v2 .tour.console .tour-window { border-radius: 18px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(14, 18, 21, .72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.how-v2 .tour .console-bar { background: rgba(255, 255, 255, .03); border-bottom-color: rgba(255, 255, 255, .06); }
+.how-v2 .tour .tour-screens, .how-v2 .tour.console .tour-screens { min-height: 240px; }
+
+/* Closing card centred */
+.home .tour-next { max-width: 776px; margin: 28px auto 0; border-radius: 18px; }
+
+@media (max-width: 720px) {
+  .hero.hero-v2 { padding: 56px 0 24px; }
+  .hero-v2 h1 br { display: none; }
+  .hero-v2 .hero-facts { border-radius: 14px; }
+  .hero-v2 .hero-facts li { padding: 9px 12px; flex-direction: column; gap: 2px; align-items: center; }
+  .how-v2 .tour .tour-track button, .how-v2 .tour .tour-track button:hover, .how-v2 .tour .tour-track button[aria-selected="true"] { grid-template-columns: 24px 1fr 12px; width: 100%; }
+  .how-v2 .tour .tour-track small { display: none; }
+  .tour-burst { left: 86%; top: 60%; opacity: .5; }
+  .tour-burst-mark { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .tour-card::before, .tour-spin, .tour-burst { animation: none; } }
+.how-v2 .tour .tour-track, .how-v2 .tour.console .tour-track { display: flex; flex-direction: column; align-items: stretch; grid-template-columns: none; }
+.tour-burst-mark { position: absolute; z-index: 0; left: 80%; top: 55%; width: 44px; height: 44px; transform: translate(-50%, -50%); background: #fff url("/static/favicon.svg") center / 32px no-repeat; box-shadow: 0 0 40px rgba(255, 255, 255, .35); }
+.home .tour-next .btn-primary { height: 40px; padding: 0 20px; border: 0; border-radius: 999px; background: #fff; color: #0b0b0b; font-size: 14px; }
+.home .tour-next .btn-primary:hover { background: #fff; box-shadow: 0 8px 24px rgba(255, 255, 255, .18); }
+@media (max-width: 720px) { .tour-burst-mark { display: none; } }
+@media (max-width: 720px) { .hero-v2 .hero-facts { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .hero-v2 .hero-facts li { padding: 10px 6px; font-size: 11px; text-align: center; } .hero-v2 .hero-facts li + li { border-left: 1px solid rgba(255, 255, 255, .07); } }
+
