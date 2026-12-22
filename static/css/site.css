@@ -1986,3 +1986,10 @@ details.card:not(.answers):not(.clarify)[open] > summary.card-head::after { tran
 .svc-list > .card.service > .card-head .svc-min { align-self: center; }
 .svc-list > .card.service:not(.minimized) > .card-head .svc-min { align-self: flex-start; margin-top: 2px; }
 .svc-list > .card.service > .card-head .svc-min, .svc-list > .card.service:not(.minimized) > .card-head .svc-min { width: 76px; min-width: 0; align-self: flex-start; margin-top: 4px; }
+/* Your answers: separate glass cards with gaps, like Details by service */
+.stack:has(> details.answers) { gap: 12px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.stack > details.answers { border: 1px solid var(--glass-line); border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 16px 40px -28px rgba(0, 0, 0, .8); transition: border-color .15s; }
+.stack > details.answers:hover { border-color: rgba(255, 255, 255, .14); }
+.stack > details.answers + details.answers::before { content: none; }
+.stack > details.answers > summary.card-head { min-height: 60px; }
+.stack > details.answers[open] { background: rgba(18, 23, 27, .82); border-color: rgba(255, 255, 255, .14); }
