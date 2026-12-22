@@ -1977,3 +1977,12 @@ details.card:not(.answers):not(.clarify)[open] > summary.card-head::after { tran
 .svc-list > .card.service > .card-head::before { top: 50%; transform: translateY(-50%); }
 .svc-list > .card.service:not(.minimized) { background: rgba(18, 23, 27, .82); border-color: rgba(255, 255, 255, .14); }
 .svc-list > .card.service:not(.minimized) > .card-head::before { top: 24px; transform: none; }
+/* Keep the Show/Hide pill steady while the pointer is over the header row (an older
+   ".service > .card-head:hover .svc-min" rule flattened it into square text). */
+.svc-list > .card.service > .card-head .svc-min, .svc-list > .card.service > .card-head:hover .svc-min { display: inline-flex; align-items: center; gap: 4px; height: 30px; min-width: 70px; justify-content: center; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .04); box-shadow: none; color: rgba(255, 255, 255, .75); font: 600 12px/1 var(--font); transition: background-color .15s, color .15s, border-color .15s; }
+.svc-list > .card.service > .card-head:hover .svc-min { background: rgba(255, 255, 255, .1); color: #fff; }
+.svc-list > .card.service:not(.minimized) > .card-head .svc-min, .svc-list > .card.service:not(.minimized) > .card-head:hover .svc-min { background: #fff; border-color: #fff; color: #0b0b0b; }
+.svc-list > .card.service > .card-head { align-items: flex-start; }
+.svc-list > .card.service > .card-head .svc-min { align-self: center; }
+.svc-list > .card.service:not(.minimized) > .card-head .svc-min { align-self: flex-start; margin-top: 2px; }
+.svc-list > .card.service > .card-head .svc-min, .svc-list > .card.service:not(.minimized) > .card-head .svc-min { width: 76px; min-width: 0; align-self: flex-start; margin-top: 4px; }
