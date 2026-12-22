@@ -2285,3 +2285,18 @@ body .badge-amber { --dot: #f5c542; }
 body .badge-green { --dot: #3ddc84; }
 body .badge-blue, body .badge-watch { --dot: #6cb6ff; }
 body .badge-red, body .badge-amber, body .badge-green, body .badge-blue, body .badge-watch { background: rgba(0, 0, 0, .38); border-color: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .86); }
+
+/* Step guide priority tags: same glass pill + dot as the badges */
+body .sg-task .sg-pri {
+  --dot: rgba(255, 255, 255, .55);
+  display: inline-flex; align-items: center; gap: 7px; width: auto;
+  height: 24px; padding: 0 11px 0 9px; border-radius: 999px;
+  background: rgba(0, 0, 0, .38); border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); color: rgba(255, 255, 255, .86);
+  font: 500 12px/1 var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap;
+}
+body .sg-task .sg-pri::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 8px var(--dot); }
+body .sg-task .sg-pri-high { --dot: #ff6b6b; }
+body .sg-task .sg-pri-medium { --dot: #f5c542; }
+body .sg-task .sg-pri-low { --dot: #3ddc84; }
+body .sg-task.is-done .sg-pri, body .sg-task.done .sg-pri { opacity: .55; }
