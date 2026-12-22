@@ -2355,3 +2355,11 @@ body .rail .rail-link:focus-visible { outline: 2px solid rgba(255, 255, 255, .5)
 body .rail .rail-link.rail-flash::before { animation: rail-flash .8s ease-out; }
 body .rail .rail-link:active::before { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { body .rail .rail-link.rail-flash::before { animation-duration: .3s; } }
+
+/* Rail: no tile when the Settings menu is open; the current page is marked in orange */
+body .rail .icon-btn.rail-link[aria-expanded="true"], body .rail .icon-btn.rail-link:hover { background: none; border-color: transparent; box-shadow: none; }
+body .rail .icon-btn.rail-link[aria-expanded="true"] { color: #fff; }
+body .rail .rail-link[aria-current="page"], body .rail .rail-link.is-here { color: var(--accent); }
+body .rail .rail-link[aria-current="page"] .rail-icon, body .rail .rail-link.is-here svg { color: var(--accent); filter: drop-shadow(0 0 6px rgba(255, 153, 0, .45)); }
+body .rail .icon-btn.rail-link.is-here { color: var(--accent); }
+body .rail .rail-link[aria-current="page"] > span, body .rail .rail-link.is-here > span { color: var(--accent); }

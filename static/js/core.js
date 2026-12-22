@@ -107,7 +107,7 @@ function renderHeader(user) {
     : link('/', 'Home', 'home') + `<a class="rail-link" href="/#how">${icon('how')}<span>How it works</span></a>`;
   const actions = user
     ? `<div class="menu">
-        <button type="button" class="icon-btn rail-link" id="settings-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" title="Settings">${GEAR}<span>Settings</span></button>
+        <button type="button" class="icon-btn rail-link${['/account', '/admin'].includes(here) ? ' is-here' : ''}" id="settings-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" title="Settings">${GEAR}<span>Settings</span></button>
         <div class="menu-panel" id="settings-menu" role="menu" hidden>
           <div class="menu-who"><span class="avatar">${esc(initials)}</span><span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span>${user.role === 'admin' ? '<span class="role-tag">admin</span>' : ''}</div>
           ${item('/account', 'Account settings', 'Name, email and password')}
