@@ -1370,3 +1370,60 @@ main { padding-top: calc(56px + var(--gap)); }
 .sg-task { position: relative; }
 .sg-task:has(input:focus-visible) .sg-done-toggle { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sg-todo { border-left: 0; padding: 0; background: none; color: var(--muted); font-size: 14.5px; }
+
+/* How it works, redesigned: stop list on the left, a clear preview card on the right.
+   Same markup, tabs and auto-advance; only the look changes. */
+.tour, .tour.console { display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); gap: 20px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.tour .tour-track, .tour.console .tour-track { order: -1; display: flex; flex-direction: column; gap: 8px; border: 0; background: none; }
+.tour .tour-track button, .tour.console .tour-track button { grid-template-columns: 30px 1fr; column-gap: 14px; row-gap: 4px; align-items: start; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); text-align: left; transition: border-color .15s, background-color .15s; }
+.tour .tour-track button:last-child { border-right: 1px solid var(--border); }
+.tour .tour-track button:hover { border-color: var(--border-strong); background: #141a21; }
+.tour .tour-track button[aria-selected="true"] { border-color: rgba(255, 153, 0, .55); background: #16130d; }
+.tour .tour-num, .tour.console .tour-num { grid-row: 1 / span 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #2b3541; background: var(--bg); color: var(--muted); font: 700 12px/1 var(--mono); }
+.tour.console .tour-num::before { content: none; }
+.tour .tour-track button.seen .tour-num { border-color: var(--accent); background: rgba(255, 153, 0, .12); color: var(--accent-text); }
+.tour .tour-track button[aria-selected="true"] .tour-num { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.tour .tour-track strong { align-self: end; font-size: 15px; color: var(--text); }
+.tour .tour-track button:not([aria-selected="true"]) strong { color: var(--text); }
+.tour .tour-track small, .tour.console .tour-track small { grid-column: 2; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.tour .tour-seg { order: 9; grid-column: 1 / -1; height: 3px; margin: 10px 0 0; border-radius: 3px; background: #232c37; display: none; }
+.tour .tour-track button[aria-selected="true"] .tour-seg { display: block; }
+.tour .tour-seg i { background: var(--accent); opacity: 1; border-radius: 3px; }
+
+.tour .tour-window, .tour.console .tour-window { display: flex; flex-direction: column; margin: 0; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.tour .console-bar { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--border); background: #0e1318; font: 500 12.5px/1 var(--mono); color: var(--muted); }
+.tour .console-bar > i { display: none; }
+.tour .console-bar b { color: var(--accent-text); font-weight: 600; }
+.tour .tour-screens, .tour.console .tour-screens { flex: 1; display: grid; align-items: center; min-height: 260px; padding: 28px; background: none; }
+.tour-screen:not([hidden]) { animation: tour-in .3s ease-out both; }
+@keyframes tour-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* Mock screens: real contrast, matching the app's own cards */
+.tour.console .mock-folder, .tour.console .mock-folder .mock-tab, .tour.console .mock-ask, .tour.console .mock-tally,
+.tour.console .m-step, .tour.console .m-svcs span, .tour.console .m-tasks span { background: var(--bg); border-color: #2b3541; color: var(--text); }
+.tour.console .mock-folder:first-child, .tour.console .mock-folder:first-child .mock-tab { border-color: var(--accent); }
+.tour .mock-folder strong { font-size: 15px; }
+.tour .mock-folder small { color: var(--muted); font-size: 12.5px; }
+.tour .mock-tree { color: var(--muted); font-size: 14px; gap: 14px; border-left-color: #2b3541; }
+.tour .mock-tree .done { color: var(--text); }
+.tour .mock-tree .done::before { background: var(--accent); border-color: var(--accent); }
+.tour .mock-tree .now { color: var(--accent-text); }
+.tour .mock-tree .now::before { border-color: var(--accent); background: var(--bg); box-shadow: none; }
+.tour .mock-ask { gap: 14px; padding: 22px; border-left: 1px solid #2b3541; }
+.tour .mock-ask strong { font-size: 17px; color: var(--text); }
+.tour .mock-pills span { padding: 8px 16px; color: var(--text); font-size: 14px; border-color: #2b3541; }
+.tour .mock-pills .on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tour .mock-tally span { color: var(--muted); }
+.tour .mock-tally .t-teal b { color: var(--ok); }
+
+@media (max-width: 900px) {
+  .tour, .tour.console { grid-template-columns: 1fr; }
+  .tour .tour-track, .tour.console .tour-track { display: grid; grid-template-columns: 1fr 1fr; }
+  .tour .tour-track small { display: none; }
+  .tour .tour-num { grid-row: auto; }
+  .tour .tour-track strong { align-self: center; }
+  .tour .tour-screens, .tour.console .tour-screens { padding: 20px 16px; min-height: 220px; }
+}
+.tour .mock-advisory { grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1.35fr); justify-content: stretch; }
+.tour .mock-advisory .m-step, .tour .mock-advisory .m-svcs span, .tour .mock-advisory .m-tasks span { min-width: 0; font-size: 13px; }
+@media (max-width: 1100px) { .tour .mock-advisory { grid-template-columns: 1fr; gap: 10px; } .tour .mock-advisory .m-links { display: none; } }
