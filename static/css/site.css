@@ -1213,3 +1213,16 @@ details.answers:not([open]) > summary.card-head { border-bottom: 0; border-radiu
   .rail .menu-panel { right: auto; left: calc(100% + 14px); }
   .to-top, .toast { right: 22px; }
 }
+
+/* The rail carries the same drifting circuit traces as the page background, a little brighter,
+   moving upward so it reads as a live feed. */
+.topbar.rail { overflow: visible; isolation: isolate; }
+.topbar.rail::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background: url("/static/backdrop.svg") 0 0 / 360px 360px;
+  opacity: .55; animation: rail-drift 60s linear infinite;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent); }
+@keyframes rail-drift { to { background-position: 180px -360px; } }
+.rail .topbar-inner { position: relative; z-index: 1; }
+@media (max-width: 720px) { .topbar.rail::after { background-size: 280px 280px; -webkit-mask-image: none; mask-image: none; opacity: .2; animation-name: rail-drift-x; } @keyframes rail-drift-x { to { background-position: -280px 140px; } } }
+@media (prefers-reduced-motion: reduce) { .topbar.rail::after { animation: none; } }
