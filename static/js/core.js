@@ -107,8 +107,12 @@ function renderHeader(user) {
   header.innerHTML = `<div class="topbar-inner">
     <a class="brand" href="/" aria-label="AWS Web Advisory home">${LOGO}<span class="brand-text">AWS Web Advisory<small>secure · plan · launch</small></span></a>
     <nav class="nav-pill${user ? '' : ' guest'}" aria-label="Main">${pill}</nav>
-    <div class="nav-actions">${actions}</div></div>`;
+    <div class="nav-actions"><span class="sys-status" title="Service status and time (UTC)"><i aria-hidden="true"></i>ONLINE <time data-clock></time></span>${actions}</div></div>`;
 
+  const clock = $('[data-clock]', header);
+  const tick = () => { clock.textContent = `${new Date().toISOString().slice(11, 19)} UTC`; };
+  tick();
+  setInterval(tick, 1000);
   $('#logout')?.addEventListener('click', async () => {
     try { await api.post('/api/auth/logout'); } finally { location.href = '/'; }
   });
