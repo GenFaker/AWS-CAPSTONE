@@ -1528,3 +1528,16 @@ html::before {
 }
 @keyframes shell-scan { 0% { background-position: -60% 0; } 80%, 100% { background-position: 160% 0; } }
 @media (prefers-reduced-motion: reduce) { html::before { animation-duration: 40s; } }
+/* Scan leaves a trail: the lit area grows left to right, holds, then fades out together */
+html::before {
+  background-image: linear-gradient(90deg, rgba(255, 153, 0, .025) 0%, rgba(255, 153, 0, .05) 80%, rgba(255, 165, 50, .09) 96%, rgba(255, 185, 90, .15) 99.5%, transparent 100%);
+  background-position: 0 0; background-size: 0% 100%;
+  animation: shell-scan-trail 22s linear infinite;
+}
+@keyframes shell-scan-trail {
+  0% { background-size: 0% 100%; opacity: 1; }
+  70% { background-size: 100% 100%; opacity: 1; }
+  78% { background-size: 100% 100%; opacity: 1; }
+  92%, 100% { background-size: 100% 100%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html::before { animation-duration: 40s; } }
