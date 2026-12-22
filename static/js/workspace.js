@@ -584,7 +584,7 @@ async function renderReport(id) {
       data-name="${esc(service.name)}" data-cat="${esc(category(service.category))}" data-high="${highGaps(service)}" data-open="${open(service)}" data-total="${service.risks.length}">
       <div class="card-head"><div class="grow"><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
         <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} ${service.risks.length === 1 ? 'task' : 'tasks'}${open(service) ? ` · ${open(service)} to fix first` : ''}${highGaps(service) ? ` · ${highGaps(service)} high-priority ${highGaps(service) === 1 ? 'gap' : 'gaps'}` : ''}</p></div>
-        <button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Expand</span></button></div>
+        <button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show</span></button></div>
       <div class="svc-body" id="${svcId(service)}-body" hidden>
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
@@ -643,7 +643,7 @@ function initServiceBar() {
     card.classList.toggle('minimized', !open);
     $(`#${id}-body`).hidden = !open;
     const button = $(`[data-svc-min="${id}"]`);
-    if (button) { button.setAttribute('aria-expanded', String(open)); $('[data-label]', button).textContent = open ? 'Minimize' : 'Expand'; }
+    if (button) { button.setAttribute('aria-expanded', String(open)); $('[data-label]', button).textContent = open ? 'Hide' : 'Show'; }
   };
   const isOpen = id => !document.getElementById(id)?.classList.contains('minimized');
   $$('[data-svc-min]').forEach(button => button.addEventListener('click', () => setOpen(button.dataset.svcMin, !isOpen(button.dataset.svcMin))));

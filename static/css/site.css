@@ -1236,3 +1236,10 @@ details.answers:not([open]) > summary.card-head { border-bottom: 0; border-radiu
 .service > .card-head:hover { background: #18202a; }
 .service > .card-head:hover .svc-min { color: var(--text); border-color: var(--accent); }
 
+
+/* Service toggle matches the "things to clarify" toggle: plain text, no box */
+.svc-min, .service > .card-head:hover .svc-min { height: auto; padding: 4px 2px; gap: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font: 600 12px var(--mono); }
+.svc-min .chev { display: none; }
+.svc-min::after { content: " \25BE"; white-space: pre; }
+.svc-min[aria-expanded="true"]::after { content: " \25B4"; }
+.service > .card-head:hover .svc-min, .svc-min:hover { color: var(--text); }
