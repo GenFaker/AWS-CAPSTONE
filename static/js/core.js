@@ -83,14 +83,14 @@ async function currentUser() {
 
 /* Navigation rail: a slim column fixed to the left edge (a bottom tab bar on phones), with icon-and-label
    links like a design tool, the live status, and the settings menu at the foot. */
-const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4Z"/></svg>`;
+const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.6a1.7 1.7 0 0 1 3.4 0l.1.6a1.6 1.6 0 0 0 2.4 1l.5-.3a1.7 1.7 0 0 1 2.4 2.4l-.3.5a1.6 1.6 0 0 0 1 2.4l.6.1a1.7 1.7 0 0 1 0 3.4l-.6.1a1.6 1.6 0 0 0-1 2.4l.3.5a1.7 1.7 0 0 1-2.4 2.4l-.5-.3a1.6 1.6 0 0 0-2.4 1l-.1.6a1.7 1.7 0 0 1-3.4 0l-.1-.6a1.6 1.6 0 0 0-2.4-1l-.5.3a1.7 1.7 0 0 1-2.4-2.4l.3-.5a1.6 1.6 0 0 0-1-2.4l-.6-.1a1.7 1.7 0 0 1 0-3.4l.6-.1a1.6 1.6 0 0 0 1-2.4l-.3-.5a1.7 1.7 0 0 1 2.4-2.4l.5.3a1.6 1.6 0 0 0 2.4-1Z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const ICONS = {
-  home: '<path d="M4 11 12 4l8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5Z"/>',
-  assessments: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M8.5 17h7"/>',
-  how: '<circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5 3.5-5 3.5Z"/>',
-  login: '<path d="M14 4h4.5a.5.5 0 0 1 .5.5v15a.5.5 0 0 1-.5.5H14M4 12h11M11 8l4 4-4 4"/>',
-  start: '<path d="M12 5v14M5 12h14"/>',
-  back: '<path d="M10 6 4 12l6 6M4 12h11a5 5 0 0 1 5 5v1"/>',
+  home: '<path d="M3.8 10.8 10.9 4.6a1.7 1.7 0 0 1 2.2 0l7.1 6.2"/><path d="M6 9.3v9.1A1.8 1.8 0 0 0 7.8 20.2h8.4A1.8 1.8 0 0 0 18 18.4V9.3"/><path d="M10 20.2v-4.4a1.2 1.2 0 0 1 1.2-1.2h1.6a1.2 1.2 0 0 1 1.2 1.2v4.4"/>',
+  assessments: '<rect x="4.5" y="3.5" width="15" height="17" rx="3.6"/><path d="m8 9.3 1.4 1.4L12 8.1M14.2 9.6h1.9M8 15.3l1.4 1.4 2.6-2.6M14.2 15.6h1.9"/>',
+  how: '<circle cx="12" cy="12" r="8.6"/><path d="M10.2 9.2v5.6a.7.7 0 0 0 1 .6l4.5-2.8a.7.7 0 0 0 0-1.2l-4.5-2.8a.7.7 0 0 0-1 .6Z"/>',
+  login: '<path d="M14.5 4H17a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 17 20h-2.5M4 12h10.5M11 8.5l3.5 3.5-3.5 3.5"/>',
+  start: '<path d="M12 6.5v11M6.5 12h11"/>',
+  back: '<path d="M9 7.5 4.5 12 9 16.5M4.5 12h10a5 5 0 0 1 5 5v1"/>',
 };
 const icon = name => `<svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 

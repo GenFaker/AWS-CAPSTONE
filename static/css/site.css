@@ -2369,3 +2369,7 @@ body .logo { width: 48px; height: 26px; }
 body .rail .brand .logo { width: 62px; height: 34px; }
 body .footer-brand .logo { width: 36px; height: 20px; }
 body .brand:hover .logo { transform: scale(1.04); }
+
+/* Rail icons: thin, rounded, macOS-style line icons */
+body .rail .rail-icon, body .rail .rail-link > svg, body .rail .icon-btn.rail-link svg { stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+body .rail .icon-btn[aria-expanded="true"] svg { transform: rotate(45deg); }
