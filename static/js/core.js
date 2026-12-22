@@ -152,7 +152,7 @@ function renderHeader(user) {
   });
 }
 
-const LOGO = `<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="7" fill="#0c1015"/><path d="M10 19 18 45 26 27 34 45 44 19" fill="none" stroke="#eef3f6" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M44 19 54 45M38.5 36h11" fill="none" stroke="#3ddc97" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const LOGO = `<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="7" fill="#0c1015"/><path d="M10 19 18 45 26 27 34 45 44 19" fill="none" stroke="#eef3f6" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M44 19 54 45M38.5 36h11" fill="none" stroke="#f5e228" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 
 function renderFooter() {
   if ($('#site-footer')) return;
