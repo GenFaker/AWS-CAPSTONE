@@ -2386,3 +2386,5 @@ body .tour-burst-mark { width: 96px; height: 38px; }
 /* "Your path" card: same plain dark fill as "That's all it takes" (no ray burst); the logo stays */
 body .home .tour-card .tour-card-inner, body .tour-card .tour-card-inner { background: rgb(5, 7, 10); }
 body .tour-card .tour-burst { display: none; }
+
+body .rail .brand .logo { width: 34px; height: 14px; }
