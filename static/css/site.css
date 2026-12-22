@@ -2144,3 +2144,8 @@ body .hero .btn-white, body .hero .btn-primary, body .hero-v2 .btn-white { backg
 body .hero .btn-white:hover, body .hero-v2 .btn-white:hover { background: #fff; color: #0b0b0b; box-shadow: 0 8px 24px rgba(255, 255, 255, .16); }
 body.auth-page .narrow { background: linear-gradient(180deg, rgba(36, 34, 32, .8), rgba(20, 19, 18, .86)); }
 
+/* "Things to clarify" toggle: show only one label at a time, same pill as the service Show/Hide */
+body details.card.clarify .clarify-open { width: 76px; justify-content: center; gap: 0; }
+body details.card.clarify[open] .clarify-open { font-size: 0; background: #fff; border-color: #fff; color: #0b0b0b; }
+body details.card.clarify[open] .clarify-open::before { content: "Hide \25B4"; font: 600 12px/1 var(--font); }
+body details.card.clarify[open] .clarify-open::after { content: none; }
