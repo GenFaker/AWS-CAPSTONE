@@ -2376,3 +2376,9 @@ body .rail .icon-btn[aria-expanded="true"] svg { transform: rotate(45deg); }
 
 /* Tour card centre mark: the new wide WA logo, glowing, no white box */
 body .tour-burst-mark { width: 92px; height: 52px; background: url("/static/logo-mark.svg") center / contain no-repeat; box-shadow: none; filter: drop-shadow(0 0 14px rgba(255, 255, 255, .28)) drop-shadow(0 0 22px rgba(255, 153, 0, .25)); }
+
+/* Flatter WA logo */
+body .logo { width: 48px; height: 19px; }
+body .rail .brand .logo { width: 60px; height: 24px; }
+body .footer-brand .logo { width: 36px; height: 14px; }
+body .tour-burst-mark { width: 96px; height: 38px; }
