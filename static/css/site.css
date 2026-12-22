@@ -1319,3 +1319,11 @@ main { padding-top: calc(56px + var(--gap)); }
 
 /* Closing call to action is always fully visible (no scroll fade that dims its button) */
 .tour-next.reveal { opacity: 1; transform: none; transition: none; }
+
+/* Small orange text renders red-orange on dark screens (thin strokes blend with the dark
+   background), so small labels use a lighter tint that reads as the same orange as the buttons. */
+:root { --accent-text: #ffb340; }
+.eyebrow, .hero .eyebrow, .guide-card .eyebrow, .mock-ask small, .dimension-label,
+.station-note, .station.current small, .tour-track button[aria-selected="true"] .tour-num,
+.home .console-bar b, .rail-link[aria-current="page"] .rail-icon { color: var(--accent-text); }
+.eyebrow { font-weight: 700; letter-spacing: .1em; }
