@@ -2247,3 +2247,23 @@ body .hero-v2 .glass-console, body .how-v2 .tour .tour-window, body .how-v2 .tou
 }
 body .glass-console .console-bar, body .how-v2 .tour .console-bar { background: rgba(0, 0, 0, .3); }
 body .how-v2 .tour .mock-folder, body .how-v2 .tour .mock-ask, body .how-v2 .tour .mock-tally, body .how-v2 .tour .m-step, body .how-v2 .tour .m-svcs span, body .how-v2 .tour .m-tasks span { background: rgba(0, 0, 0, .35); }
+
+/* ===== Black see-through glass across the app pages (matches the home console) ===== */
+:root {
+  --glass: rgba(0, 0, 0, .42);
+  --glass-open: rgba(0, 0, 0, .55);
+  --glass-line: rgba(255, 255, 255, .12);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 60px -30px rgba(0, 0, 0, .6);
+  --glass-blur: blur(3px);
+}
+body .card-head, body .sg-progress, body .sg-service h3, body .card > header { background: rgba(0, 0, 0, .18); }
+body table thead th, body .table thead th, body thead tr { background: rgba(0, 0, 0, .3); }
+body .folder-list a[aria-current="true"] { background: rgba(255, 255, 255, .07); }
+body .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger) { background: rgba(0, 0, 0, .35); border-color: rgba(255, 255, 255, .16); }
+body .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger):hover { background: rgba(255, 255, 255, .1); }
+body .svc-list > .card.service > .card-head .svc-min, body details.card.clarify .clarify-open { background: rgba(0, 0, 0, .35); border-color: rgba(255, 255, 255, .16); }
+body .guide-card { background: linear-gradient(rgba(0, 0, 0, .78), rgba(0, 0, 0, .78)) padding-box, var(--rainbow) border-box; }
+body dialog, body .menu-panel { background: rgba(8, 10, 12, .86); }
+
+/* Route (1-4 steps): no box, just the circles and the line */
+body .route { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-left: 0; padding-right: 0; }
