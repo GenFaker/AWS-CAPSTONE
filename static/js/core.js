@@ -81,36 +81,46 @@ async function currentUser() {
   } catch { return null; }
 }
 
-/* Header: a floating bar with the brand, a pill of main links, and a settings menu in the corner. */
+/* Navigation rail: a slim column fixed to the right edge (a bottom tab bar on phones), with icon-and-label
+   links like a design tool, the live status, and the settings menu at the foot. */
 const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4Z"/></svg>`;
+const ICONS = {
+  home: '<path d="M4 11 12 4l8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5Z"/>',
+  assessments: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M8.5 17h7"/>',
+  how: '<circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5 3.5-5 3.5Z"/>',
+  login: '<path d="M14 4h4.5a.5.5 0 0 1 .5.5v15a.5.5 0 0 1-.5.5H14M4 12h11M11 8l4 4-4 4"/>',
+  start: '<path d="M12 5v14M5 12h14"/>',
+};
+const icon = name => `<svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
 function renderHeader(user) {
   const header = $('#site-header');
   if (!header) return;
+  header.classList.add('rail');
   const here = location.pathname;
-  const link = (href, label) => `<a href="${href}"${here === href ? ' aria-current="page"' : ''}>${label}</a>`;
+  const link = (href, label, name, extra = '') => `<a class="rail-link${extra}" href="${href}"${here === href ? ' aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`;
   const item = (href, label, hint) => `<a role="menuitem" href="${href}"${here === href ? ' aria-current="page"' : ''}>${label}<small>${hint}</small></a>`;
   const initials = user ? user.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase() : '';
   const pill = user
-    ? link('/', 'Home') + link('/app', 'Assessments')
-    : link('/', 'Home') + '<a href="/#how">How it works</a>';
+    ? link('/', 'Home', 'home') + link('/app', 'Assessments', 'assessments')
+    : link('/', 'Home', 'home') + `<a class="rail-link" href="/#how">${icon('how')}<span>How it works</span></a>`;
   const actions = user
     ? `<div class="menu">
-        <button type="button" class="icon-btn" id="settings-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" title="Settings">${GEAR}<span class="sr-only">Settings</span></button>
+        <button type="button" class="icon-btn rail-link" id="settings-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" title="Settings">${GEAR}<span>Settings</span></button>
         <div class="menu-panel" id="settings-menu" role="menu" hidden>
           <div class="menu-who"><span class="avatar">${esc(initials)}</span><span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span>${user.role === 'admin' ? '<span class="role-tag">admin</span>' : ''}</div>
           ${item('/account', 'Account settings', 'Name, email and password')}
           ${user.role === 'admin' ? item('/admin', 'Admin dashboard', 'Users, folders and records') : ''}
           <button type="button" role="menuitem" class="menu-logout" id="logout">Log out</button>
         </div></div>`
-    : `<a class="nav-login" href="/login"${here === '/login' ? ' aria-current="page"' : ''}>Log in</a><a class="btn btn-primary btn-sm" href="/signup">Get started</a>`;
+    : `<a class="nav-login rail-link" href="/login"${here === '/login' ? ' aria-current="page"' : ''}>${icon('login')}<span>Log in</span></a><a class="rail-link rail-cta" href="/signup"${here === '/signup' ? ' aria-current="page"' : ''}>${icon('start')}<span>Get started</span></a>`;
   header.innerHTML = `<div class="topbar-inner">
-    <a class="brand" href="/" aria-label="AWS Web Advisory home">${LOGO}<span class="brand-text">AWS Web Advisory<small>secure · plan · launch</small></span></a>
+    <a class="brand" href="/" aria-label="AWS Web Advisory home" title="AWS Web Advisory">${LOGO}<span class="brand-text">AWS Web Advisory<small>secure · plan · launch</small></span></a>
     <nav class="nav-pill${user ? '' : ' guest'}" aria-label="Main">${pill}</nav>
-    <div class="nav-actions"><span class="sys-status" title="Service status and time (UTC)"><i aria-hidden="true"></i>ONLINE <time data-clock></time></span>${actions}</div></div>`;
+    <div class="nav-actions"><span class="sys-status" title="Service status and time (UTC)"><i aria-hidden="true"></i><b>Online</b><time data-clock></time></span>${actions}</div></div>`;
 
   const clock = $('[data-clock]', header);
-  const tick = () => { clock.textContent = `${new Date().toISOString().slice(11, 19)} UTC`; };
+  const tick = () => { clock.textContent = new Date().toISOString().slice(11, 16); };
   tick();
   setInterval(tick, 1000);
   $('#logout')?.addEventListener('click', async () => {
@@ -168,7 +178,7 @@ function initChrome() {
     const y = window.scrollY;
     const menuOpen = $('#settings-toggle')?.getAttribute('aria-expanded') === 'true';
     if (header && Math.abs(y - last) > 4) {
-      header.classList.toggle('tucked', y > last && y > 90 && !menuOpen && !header.contains(document.activeElement));
+      header.classList.toggle('tucked', !header.classList.contains('rail') && y > last && y > 90 && !menuOpen && !header.contains(document.activeElement));
       last = y;
     }
     header?.classList.toggle('scrolled', y > 8);
