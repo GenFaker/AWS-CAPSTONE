@@ -580,11 +580,14 @@ async function renderReport(id) {
   const many = report.recommendations.length > 1;
   // With several services, each one can be minimized to its header so the reader can focus on a priority first.
   const serviceBar = many ? `<span class="svc-bar" id="svc-bar" role="group" aria-label="Show or minimize all services" hidden><button type="button" class="svc-act" data-svc-all="show">Show all</button><button type="button" class="svc-act" data-svc-all="min">Minimize all</button></span>` : '';
-  const services = report.recommendations.map(service => `<section class="card service" id="${svcId(service)}">
+  const highGaps = service => service.risks.filter(r => r.status === 'gap' && r.severity === 'high').length;
+  // Every service starts collapsed to its header; the reader opens the ones they want, in the order they pick.
+  const services = report.recommendations.map((service, index) => `<section class="card service minimized" id="${svcId(service)}" data-index="${index}"
+      data-name="${esc(service.name)}" data-cat="${esc(category(service.category))}" data-high="${highGaps(service)}" data-open="${open(service)}" data-total="${service.risks.length}">
       <div class="card-head"><div class="grow"><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
-        <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} tasks${open(service) ? ` · ${open(service)} to fix first` : ''} · minimized</p></div>
-        ${many ? `<button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="true"><span class="chev" aria-hidden="true"></span><span data-label>Minimize</span></button>` : ''}</div>
-      <div class="svc-body" id="${svcId(service)}-body">
+        <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} ${service.risks.length === 1 ? 'task' : 'tasks'}${open(service) ? ` · ${open(service)} to fix first` : ''}${highGaps(service) ? ` · ${highGaps(service)} high-priority ${highGaps(service) === 1 ? 'gap' : 'gaps'}` : ''}</p></div>
+        <button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Expand</span></button></div>
+      <div class="svc-body" id="${svcId(service)}-body" hidden>
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
         return `<details class="risk" id="${riskAnchor(service, risk)}"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
@@ -614,8 +617,8 @@ async function renderReport(id) {
       ${concerns.length ? `<details class="card clarify"><summary class="card-head"><span class="grow"><strong>${concerns.length} ${concerns.length === 1 ? 'thing' : 'things'} to clarify</strong><small>Requirements you left open or that contradict each other. Settle them when you can.</small></span><span class="clarify-open" aria-hidden="true">Show</span></summary>
         <ul class="plain-list card-body">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2>${many ? '<button type="button" class="svc-menu" data-svc-menu aria-controls="svc-bar" aria-expanded="false" aria-label="Show or minimize services" title="Show or minimize services"><svg class="dots" viewBox="0 0 18 4" width="18" height="4" aria-hidden="true" focusable="false"><circle cx="2" cy="2" r="2"/><circle cx="9" cy="2" r="2"/><circle cx="16" cy="2" r="2"/></svg></button>' : ''}${serviceBar}</div>` : ''}
-      ${services || '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
+      ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2>${many ? '<button type="button" class="svc-menu" data-svc-menu aria-controls="svc-bar" aria-expanded="false" aria-label="Show or minimize services" title="Show or minimize services"><svg class="dots" viewBox="0 0 18 4" width="18" height="4" aria-hidden="true" focusable="false"><circle cx="2" cy="2" r="2"/><circle cx="9" cy="2" r="2"/><circle cx="16" cy="2" r="2"/></svg></button>' : ''}${serviceBar}${many ? `<label class="svc-sort">Sort by <select data-svc-sort aria-label="Sort services">${SERVICE_SORTS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>` : ''}</div><div class="svc-list" data-svc-list>` : ''}
+      ${services ? `${services}</div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
@@ -635,7 +638,29 @@ async function renderSteps(id) {
   initStepGuide(id);
 }
 
+const SERVICE_SORTS = [['urgent', 'Most urgent first'], ['open', 'Most open tasks'], ['tasks', 'Most tasks'], ['name', 'Name (A to Z)'], ['category', 'Category']];
+function sortServices(how) {
+  const list = $('[data-svc-list]');
+  if (!list) return;
+  const num = (card, key) => Number(card.dataset[key]) || 0;
+  const compare = {
+    urgent: (a, b) => num(b, 'high') - num(a, 'high') || num(b, 'open') - num(a, 'open'),
+    open: (a, b) => num(b, 'open') - num(a, 'open'),
+    tasks: (a, b) => num(b, 'total') - num(a, 'total'),
+    name: (a, b) => a.dataset.name.localeCompare(b.dataset.name),
+    category: (a, b) => a.dataset.cat.localeCompare(b.dataset.cat) || a.dataset.name.localeCompare(b.dataset.name),
+  }[how] || (() => 0);
+  [...list.children].sort((a, b) => compare(a, b) || num(a, 'index') - num(b, 'index')).forEach(card => list.append(card));
+}
+
 function initServiceBar() {
+  const sort = $('[data-svc-sort]');
+  if (sort) {
+    const saved = localStorage.getItem('service-sort');
+    if (SERVICE_SORTS.some(([value]) => value === saved)) sort.value = saved;
+    sortServices(sort.value);
+    sort.addEventListener('change', () => { localStorage.setItem('service-sort', sort.value); sortServices(sort.value); });
+  }
   // The services bar stays folded behind a menu button next to the heading until it is asked for.
   const menu = $('[data-svc-menu]');
   menu?.addEventListener('click', () => {
