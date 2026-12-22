@@ -2226,3 +2226,15 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .rail-link, .rail .icon-btn.rail-link, .rail .nav-pill a.rail-link { min-height: 46px; gap: 2px; padding: 4px 2px; font-size: 10.5px; }
   .rail .nav-pill, .rail .nav-actions { gap: 0; }
 }
+/* Example console + tour preview: clear glass so the ASCII background shows through */
+body .hero-v2 .glass-console, body .how-v2 .tour .tour-window, body .how-v2 .tour.console .tour-window {
+  background: rgba(255, 255, 255, .025); border-color: rgba(255, 255, 255, .14);
+  -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 24px 60px -30px rgba(0, 0, 0, .5);
+}
+body .hero-v2 .glass-console pre, body .how-v2 .tour .tour-screens, body .how-v2 .tour.console .tour-screens { background: transparent; }
+body .glass-console .console-bar, body .how-v2 .tour .console-bar { background: rgba(255, 255, 255, .05); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* Inner mock panels stay readable with a light frosted fill */
+body .how-v2 .tour .mock-folder, body .how-v2 .tour .mock-ask, body .how-v2 .tour .mock-tally, body .how-v2 .tour .m-step, body .how-v2 .tour .m-svcs span, body .how-v2 .tour .m-tasks span {
+  background: rgba(10, 14, 16, .35); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
