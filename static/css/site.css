@@ -1489,3 +1489,17 @@ details[open] > :not(summary) { animation: m-fade .25s ease-out; }
 .risk-body > .links { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 15px; }
 .risk-body > .links::before { content: "References"; font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-bottom: 2px; }
 .risk-body > .links a { line-height: 1.45; }
+
+/* How it works motion fix: no re-fade of the already visible section on scroll, a plain
+   crossfade between screens, and stop cards that only change colour (no shifting). */
+.reveal.in { animation: none; }
+.tour-screen:not([hidden]) { animation: m-fade .28s ease-out; }
+.tour .tour-track button, .tour .tour-track button:hover { transform: none; transition: border-color .2s, background-color .2s; }
+.tour .tour-num { transition: background-color .2s, border-color .2s, color .2s; }
+
+/* How it works preview uses the hero console's surface */
+.tour .tour-window, .tour.console .tour-window { background: #05070a; border-color: #1e2630; }
+.tour .console-bar { background: #141a21; border-bottom-color: #1e2630; }
+.tour.console .mock-folder, .tour.console .mock-folder .mock-tab, .tour.console .mock-ask, .tour.console .mock-tally,
+.tour.console .m-step, .tour.console .m-svcs span, .tour.console .m-tasks span { background: #0c1117; }
+.tour .mock-tree .now::before { background: #05070a; }
