@@ -2151,3 +2151,78 @@ body details.card.clarify[open] .clarify-open::before { content: "Hide \25B4"; f
 body details.card.clarify[open] .clarify-open::after { content: none; }
 .hero-v2 h1 { margin-top: 0; }
 
+
+/* ================= Responsive pass (phones 320px+ to tablets) ================= */
+/* Bottom tab bar: every item shares the width equally, however many items a page shows */
+@media (max-width: 720px) {
+  .rail .topbar-inner { justify-content: stretch; padding: 0 4px env(safe-area-inset-bottom, 0); }
+  .rail .nav-pill, .rail .nav-actions { display: contents; }
+  .rail .nav-pill > *, .rail .nav-actions > * { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+  .rail-link, .rail .icon-btn.rail-link, .rail .nav-pill a.rail-link { width: 100%; max-width: 92px; min-width: 0; }
+  .rail .menu { position: relative; }
+  .rail .rail-label, .rail-link > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar.rail { height: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  body, body.home, body.auth-page { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Decorative pseudo-elements (glows, chevrons, number circles) must never widen the page on
+   phones; clip sideways overflow at the page level (clip keeps sticky elements working). */
+html, body { overflow-x: clip; }
+main, .footer, .hero { overflow-x: clip; }
+@media (max-width: 720px) {
+  /* The tab bar stays at the bottom after scrolling (a desktop "scrolled" rule pinned it to the top) */
+  .topbar.rail, .topbar.rail.scrolled, .topbar.rail.tucked { top: auto; bottom: 0; transform: none; }
+  /* Task rows: label, then the title on its own line, then the badges */
+  details.risk > summary { flex-wrap: wrap; row-gap: 6px; align-items: flex-start; }
+  details.risk > summary .risk-dim { flex: 1 0 100%; }
+  details.risk > summary > strong.grow { flex: 1 0 100%; min-width: 0; }
+  details.risk > summary .badge { flex: none; }
+  .svc-list .svc-body, .stack > details.answers .answer-list { margin-left: 6px; margin-right: 6px; }
+  .svc-list > .card.service > .card-head .row.wrap { row-gap: 6px; }
+}
+@media (max-width: 420px) {
+  .tour .mock-pills { flex-wrap: wrap; gap: 6px; }
+  .tour .mock-pills span { white-space: nowrap; padding-left: 12px; padding-right: 12px; }
+  .hero-v2 .hero-actions .btn { width: 100%; max-width: 300px; }
+}
+/* Tablets (portrait iPad, Android tablets, large phones in landscape): the two-column
+   layouts left a ~320px main column, so stack the side panel above the content. */
+@media (max-width: 1000px) {
+  .workspace, .wizard, .sg { grid-template-columns: minmax(0, 1fr); }
+  .wizard > .step-tree, .sg > .sg-nav { position: static; top: auto; max-height: none; }
+  .workspace > aside, .workspace > .card:first-child { max-width: none; }
+}
+/* Comfortable side margins on tablets */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .container { width: min(1120px, 100% - 48px); }
+}
+/* iPhone/Android: 16px fields so focusing an input does not zoom the page; no tap flash;
+   text keeps its size when a phone rotates to landscape */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+* { -webkit-tap-highlight-color: transparent; }
+@media (max-width: 1000px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select { font-size: 16px; }
+}
+/* Comfortable touch targets on touch screens */
+@media (pointer: coarse) {
+  body .btn-sm, body .btn.btn-sm { height: 36px; }
+  .svc-list > .card.service > .card-head .svc-min, details.card.clarify .clarify-open { height: 34px; }
+}
+/* Phones in landscape (short screens): slimmer bottom bar */
+@media (max-width: 720px) and (max-height: 480px) {
+  .rail-link, .rail .icon-btn.rail-link { min-height: 48px; padding: 4px 2px; }
+  .topbar.rail { height: calc(54px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Respect iPhone notch / home-indicator areas */
+@supports (padding: max(0px)) {
+  @media (max-width: 720px) {
+    .container { width: min(1120px, 100% - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 32px)); }
+  }
+}
+/* Phones in landscape and other short screens with the side rail: compact the rail so
+   every item (including Settings) fits; scroll it as a last resort */
+@media (min-width: 721px) and (max-height: 520px) {
+  .rail .topbar-inner { padding-top: 8px; padding-bottom: 8px; gap: 2px; overflow-y: auto; scrollbar-width: none; }
+  .rail .brand { transform: scale(.8); margin-bottom: 0; }
+  .rail-link, .rail .icon-btn.rail-link, .rail .nav-pill a.rail-link { min-height: 46px; gap: 2px; padding: 4px 2px; font-size: 10.5px; }
+  .rail .nav-pill, .rail .nav-actions { gap: 0; }
+}
