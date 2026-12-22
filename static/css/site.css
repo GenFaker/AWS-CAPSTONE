@@ -1304,3 +1304,18 @@ main { padding-top: calc(56px + var(--gap)); }
 }
 @media (max-width: 1280px) { .hero .console pre { font-size: 12px; padding: 18px 18px 22px; overflow-x: hidden; } }
 
+
+/* Step route: one orange language. Done = orange ring with a check, current = solid orange,
+   upcoming = grey ring; the connecting line is orange up to the current stop. No glow or ping. */
+.stop { width: 30px; height: 30px; border: 2px solid #2b3541; background: var(--surface); color: var(--faint); box-shadow: none; transition: transform .15s; }
+.station.done .stop { background: rgba(255, 153, 0, .12); border-color: var(--accent); color: var(--accent); }
+.station.current .stop { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.station.current .stop::after { content: none; animation: none; }
+.station::before { top: 14px; height: 2px; border-radius: 2px; background: #232c37; }
+.station.done::before, .station.current::before { background: var(--accent); }
+.station > a, .station > span { color: var(--muted); }
+.station.current .station-label { color: var(--text); }
+.station-note, .station.current small { color: var(--accent); }
+
+/* Closing call to action is always fully visible (no scroll fade that dims its button) */
+.tour-next.reveal { opacity: 1; transform: none; transition: none; }
