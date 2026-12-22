@@ -120,6 +120,16 @@ function renderHeader(user) {
     <nav class="nav-pill${user ? '' : ' guest'}" aria-label="Main">${pill}</nav>
     <div class="nav-actions"><a class="rail-link rail-back" href="#" data-rail-back hidden>${icon('back')}<span>Back</span></a>${actions}</div></div>`;
 
+  // A soft glow flashes behind a rail item when it is pressed (mouse or touch), then fades.
+  header.addEventListener('pointerdown', event => {
+    const target = event.target.closest('.rail-link');
+    if (!target) return;
+    target.classList.remove('rail-flash');
+    void target.offsetWidth;
+    target.classList.add('rail-flash');
+  });
+  header.addEventListener('animationend', event => event.target.classList?.remove('rail-flash'));
+
   // The rail's Back button follows the page's own "back" link (advisory to assessment, step guide to
   // advisory, assessment to its folder) and hides when the page has none.
   const back = $('[data-rail-back]', header);

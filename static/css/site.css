@@ -2344,3 +2344,14 @@ body .rail .rail-link::before {
   filter: blur(11px);
 }
 body .rail .rail-link:hover::before { opacity: .5; }
+/* Glow only flashes on click/tap, then fades; nothing stays lit */
+body .rail .rail-link::before, body .rail .rail-link:hover::before, body .rail .rail-link[aria-current="page"]::before, body .rail .rail-link:focus-visible::before {
+  opacity: 0; scale: .8; transition: opacity .7s ease, scale .7s cubic-bezier(.2, .8, .2, 1);
+}
+body .rail .rail-link:active::before { opacity: 1; scale: 1.08; transition: opacity .06s ease, scale .12s ease; }
+body .rail .rail-link[aria-current="page"] svg { filter: none; }
+body .rail .rail-link:focus-visible { outline: 2px solid rgba(255, 255, 255, .5); outline-offset: 2px; border-radius: 12px; }
+@keyframes rail-flash { 0% { opacity: 0; scale: .85; } 12% { opacity: 1; scale: 1.08; } 100% { opacity: 0; scale: 1.15; } }
+body .rail .rail-link.rail-flash::before { animation: rail-flash .8s ease-out; }
+body .rail .rail-link:active::before { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { body .rail .rail-link.rail-flash::before { animation-duration: .3s; } }
