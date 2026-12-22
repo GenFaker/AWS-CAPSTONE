@@ -93,7 +93,7 @@ function renderHeader(user) {
   const initials = user ? user.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase() : '';
   const pill = user
     ? link('/', 'Home') + link('/app', 'Assessments')
-    : link('/', 'Home') + '<a href="/#hosting">Hosting options</a>';
+    : link('/', 'Home') + '<a href="/#how">How it works</a>';
   const actions = user
     ? `<div class="menu">
         <button type="button" class="icon-btn" id="settings-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" title="Settings">${GEAR}<span class="sr-only">Settings</span></button>

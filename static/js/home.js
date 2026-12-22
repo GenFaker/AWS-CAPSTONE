@@ -1,32 +1,7 @@
-/* Home page: the hosting explorer tabs (click or arrow keys) and the How it works tour. */
+/* Home page: the How it works tour. */
 'use strict';
 
 (() => {
-  const tabs = $$('.explorer-tabs [role="tab"]');
-  const select = tab => {
-    tabs.forEach(t => {
-      const on = t === tab;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      const panel = document.getElementById(t.getAttribute('aria-controls'));
-      panel.hidden = !on;
-      if (on) { panel.classList.remove('play'); void panel.offsetWidth; panel.classList.add('play'); }
-      if (on && t.dataset.flag) { const flag = $('[data-host-flag]'); if (flag) flag.textContent = t.dataset.flag; }
-    });
-  };
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => { select(tab); tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); });
-    tab.addEventListener('keydown', event => {
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-      if (!step) return;
-      event.preventDefault();
-      const next = tabs[(index + step + tabs.length) % tabs.length];
-      select(next);
-      next.focus();
-    });
-  });
-  if (tabs.length) select(tabs[0]);
-
   // How it works: a tour that advances when the active stop's progress bar fills (a CSS animation),
   // pauses while the pointer or focus is on it, and lets visitors jump to any stop.
   const tour = $('[data-tour]');

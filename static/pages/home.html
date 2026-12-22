@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AWS Web Advisory · Plan and secure your website on AWS</title>
-  <meta name="description" content="Choose an AWS hosting approach for your website and get a security checklist before launch.">
+  <meta name="description" content="Answer a short guided checklist about your AWS website plan and get a step-by-step list of what to fix before launch.">
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/css/site.css">
   <script src="/static/js/core.js" defer></script>
@@ -17,11 +17,11 @@
       <div>
         <span class="eyebrow">// pre-launch security review</span>
         <h1>Ship your website on AWS with the <em>gaps already closed</em>.</h1>
-        <p>Pick a hosting approach, answer a short checklist about the services you plan to use, and get an advisory that ranks every control gap and links the official AWS fix.</p>
+        <p>Answer a short, guided checklist about the AWS services you plan to use. You get a step-by-step guide of what to fix before launch, with the official AWS instructions for every fix.</p>
         <div class="row wrap hero-actions">
           <a class="btn btn-primary btn-lg" href="/signup" data-guest>Start an assessment</a>
           <a class="btn btn-primary btn-lg" href="/app" data-member hidden>Open my assessments</a>
-          <a class="btn btn-ghost btn-lg" href="#hosting">Explore hosting options</a>
+          <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
         </div>
         <ul class="hero-facts">
           <li><strong>11</strong> AWS services</li>
@@ -47,89 +47,10 @@
 
   <main>
     <div class="container">
-      <section class="section reveal" id="hosting">
-        <span class="eyebrow">// 01 · architecture</span>
-        <h2>Choose how to host</h2>
-        <p class="section-lead">Pick a shape for your site and follow a request from the visitor to your data. Each layer shows the one guard it needs.</p>
-        <div class="explorer console">
-          <div class="console-bar" aria-hidden="true"><i></i><i></i><i></i><span>host <span class="c-dim">--shape</span> <b data-host-flag>static</b></span></div>
-          <div class="explorer-tabs" role="tablist" aria-label="Hosting approaches">
-            <button type="button" role="tab" id="tab-static" aria-controls="arch-static" aria-selected="true" data-flag="static"><span class="sw-mark" aria-hidden="true">--static</span><span class="sw-text"><strong>Static site</strong><small>Portfolio, landing page or docs</small></span></button>
-            <button type="button" role="tab" id="tab-serverless" aria-controls="arch-serverless" aria-selected="false" data-flag="serverless"><span class="sw-mark" aria-hidden="true">--serverless</span><span class="sw-text"><strong>Serverless web app</strong><small>Forms, accounts or app data</small></span></button>
-            <button type="button" role="tab" id="tab-server" aria-controls="arch-server" aria-selected="false" data-flag="server"><span class="sw-mark" aria-hidden="true">--server</span><span class="sw-text"><strong>Site with a web server</strong><small>Custom runtime or persistent backend</small></span></button>
-          </div>
-          <div class="explorer-stage">
-          <div class="arch" role="tabpanel" id="arch-static" aria-labelledby="tab-static">
-            <div class="stack-wrap">
-              <span class="stack-label">Request path &middot; 2 AWS services</span>
-              <ol class="hpath" aria-label="Request path, from the visitor to your data">
-                <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
-                <li class="layer cat-net"><span class="glyph" aria-hidden="true">CF</span><span class="layer-body"><strong>CloudFront</strong><small>Serves your pages over HTTPS from the nearest edge.</small></span><span class="guard">HTTPS only</span></li>
-                <li class="layer cat-storage"><span class="glyph" aria-hidden="true">S3</span><span class="layer-body"><strong>Amazon S3</strong><small>Holds the built files. Only CloudFront can read them.</small></span><span class="guard">Block Public Access</span></li>
-              </ol>
-            </div>
-            <aside class="spec" aria-label="Static site at a glance">
-              <span class="spec-title">At a glance</span>
-              <dl>
-                <div><dt>Best for</dt><dd>Sites that are the same for every visitor: portfolios, landing pages, documentation.</dd></div>
-                <div><dt>You manage</dt><dd>Your files and the bucket and distribution settings. No servers to patch.</dd></div>
-                <div><dt>Setup effort</dt><dd><span class="effort" aria-hidden="true"><i class="on"></i><i></i><i></i></span>Low</dd></div>
-              </dl>
-              <span class="spec-title">AWS guides</span>
-              <ul class="spec-links"><li><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/getting-started-secure-static-website-cloudformation-template.html" target="_blank" rel="noopener noreferrer">Secure static website &nearr;</a></li><li><a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/getting-started-cloudfront-overview.html" target="_blank" rel="noopener noreferrer">Custom domain with HTTPS &nearr;</a></li></ul>
-            </aside>
-          </div>
-          <div class="arch" role="tabpanel" id="arch-serverless" aria-labelledby="tab-serverless" hidden>
-            <div class="stack-wrap">
-              <span class="stack-label">Request path &middot; 4 AWS services</span>
-              <ol class="hpath" aria-label="Request path, from the visitor to your data">
-                <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
-                <li class="layer cat-net"><span class="glyph" aria-hidden="true">CF</span><span class="layer-body"><strong>CloudFront + S3</strong><small>Delivers the frontend from a private bucket.</small></span><span class="guard">Private origin</span></li>
-                <li class="layer cat-app"><span class="glyph" aria-hidden="true">API</span><span class="layer-body"><strong>API Gateway</strong><small>Receives each request and checks who is signed in.</small></span><span class="guard">Authorizer on routes</span></li>
-                <li class="layer cat-compute"><span class="glyph" aria-hidden="true">&lambda;</span><span class="layer-body"><strong>AWS Lambda</strong><small>Runs your code only when a request arrives.</small></span><span class="guard">Least-privilege role</span></li>
-                <li class="layer cat-db"><span class="glyph" aria-hidden="true">DDB</span><span class="layer-body"><strong>DynamoDB</strong><small>Stores app data such as users and form entries.</small></span><span class="guard">Encrypted at rest</span></li>
-              </ol>
-            </div>
-            <aside class="spec" aria-label="Serverless web app at a glance">
-              <span class="spec-title">At a glance</span>
-              <dl>
-                <div><dt>Best for</dt><dd>Apps with sign-in, forms or saved data that should scale without servers.</dd></div>
-                <div><dt>You manage</dt><dd>Your functions, their permissions and the API routes. AWS runs the servers.</dd></div>
-                <div><dt>Setup effort</dt><dd><span class="effort" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>Medium</dd></div>
-              </dl>
-              <span class="spec-title">AWS guides</span>
-              <ul class="spec-links"><li><a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html" target="_blank" rel="noopener noreferrer">Protect routes with an authorizer &nearr;</a></li><li><a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html" target="_blank" rel="noopener noreferrer">Turn on API access logs &nearr;</a></li></ul>
-            </aside>
-          </div>
-          <div class="arch" role="tabpanel" id="arch-server" aria-labelledby="tab-server" hidden>
-            <div class="stack-wrap">
-              <span class="stack-label">Request path &middot; 3 AWS services</span>
-              <ol class="hpath" aria-label="Request path, from the visitor to your data">
-                <li class="layer layer-visitor"><span class="glyph glyph-user" aria-hidden="true"></span><span class="layer-body"><strong>Visitor</strong><small>Opens your site in a browser</small></span></li>
-                <li class="layer cat-net"><span class="glyph" aria-hidden="true">ALB</span><span class="layer-body"><strong>Load Balancer</strong><small>Ends HTTPS and spreads traffic across servers.</small></span><span class="guard">TLS certificate</span></li>
-                <li class="layer cat-compute"><span class="glyph" aria-hidden="true">EC2</span><span class="layer-body"><strong>Amazon EC2</strong><small>Runs your web server and application code.</small></span><span class="guard">Traffic from ALB only</span></li>
-                <li class="layer cat-db"><span class="glyph" aria-hidden="true">RDS</span><span class="layer-body"><strong>Amazon RDS</strong><small>A managed database kept out of the internet.</small></span><span class="guard">Private subnet</span></li>
-              </ol>
-            </div>
-            <aside class="spec" aria-label="Site with a web server at a glance">
-              <span class="spec-title">At a glance</span>
-              <dl>
-                <div><dt>Best for</dt><dd>Apps that need a long-running process, a custom runtime or full server control.</dd></div>
-                <div><dt>You manage</dt><dd>The operating system, patches, scaling and network rules, as well as your code.</dd></div>
-                <div><dt>Setup effort</dt><dd><span class="effort" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>High</dd></div>
-              </dl>
-              <span class="spec-title">AWS guides</span>
-              <ul class="spec-links"><li><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html" target="_blank" rel="noopener noreferrer">Lock app traffic to the load balancer &nearr;</a></li><li><a href="https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/security-public-private.html" target="_blank" rel="noopener noreferrer">Keep RDS private &nearr;</a></li></ul>
-            </aside>
-          </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section reveal">
-        <span class="eyebrow">// 02 · your route</span>
+      <section class="section reveal" id="how">
+        <span class="eyebrow">// how to use it</span>
         <h2>How it works</h2>
-        <p class="section-lead">Four stops from idea to advisory. Watch the tour, or pick a stop to preview it. The same four stops sit at the top of every assessment page.</p>
+        <p class="section-lead">Four stops from idea to advisory. The tour plays by itself, or pick a stop to look at it. The same four stops sit at the top of every assessment page, so you always know where you are.</p>
         <div class="tour console" data-tour>
           <div class="tour-window" aria-live="polite">
             <div class="console-bar" aria-hidden="true"><i></i><i></i><i></i><span>open <span class="c-dim">aws-web-advisory</span><b data-tour-path>/folders</b></span></div>
@@ -169,19 +90,16 @@
             <button type="button" role="tab" id="tour-tab-1" aria-controls="tour-1" aria-selected="true" data-path="/folders"><span class="tour-seg"><i></i></span><span class="tour-num">01</span><strong>Pick a folder</strong><small>Group website plans by client or project.</small></button>
             <button type="button" role="tab" id="tour-tab-2" aria-controls="tour-2" aria-selected="false" data-path="/assessment/questions"><span class="tour-seg"><i></i></span><span class="tour-num">02</span><strong>Answer the steps</strong><small>A guided tree of short questions, one at a time.</small></button>
             <button type="button" role="tab" id="tour-tab-3" aria-controls="tour-3" aria-selected="false" data-path="/assessment/review"><span class="tour-seg"><i></i></span><span class="tour-num">03</span><strong>Review and generate</strong><small>Check your answers, then create the advisory.</small></button>
-            <button type="button" role="tab" id="tour-tab-4" aria-controls="tour-4" aria-selected="false" data-path="/advisory"><span class="tour-seg"><i></i></span><span class="tour-num">04</span><strong>Read the advisory</strong><small>A visual step guide of what to fix, with AWS guides.</small></button>
+            <button type="button" role="tab" id="tour-tab-4" aria-controls="tour-4" aria-selected="false" data-path="/advisory"><span class="tour-seg"><i></i></span><span class="tour-num">04</span><strong>Follow the advisory</strong><small>A summary, then a step guide page of what to fix, in order.</small></button>
           </div>
         </div>
       </section>
 
-      <section class="cta reveal" data-guest>
-        <div><span class="eyebrow">// 03 · get started</span><h2>Review your launch plan before you deploy.</h2><p>Free account. No AWS credentials needed.</p></div>
-        <a class="btn btn-primary btn-lg" href="/signup">Create an account</a>
-      </section>
-      <section class="cta reveal" data-member hidden>
-        <div><span class="eyebrow">// 03 · welcome back</span><h2>Pick up where you left off.</h2><p>Your folders, assessments and saved advisories are waiting.</p></div>
-        <a class="btn btn-primary btn-lg" href="/app">Open my assessments</a>
-      </section>
+      <div class="tour-next reveal">
+        <p><strong>That's all it takes.</strong> A free account, about ten minutes of questions, and no AWS credentials needed.</p>
+        <a class="btn btn-primary" href="/signup" data-guest>Start an assessment</a>
+        <a class="btn btn-primary" href="/app" data-member hidden>Open my assessments</a>
+      </div>
     </div>
   </main>
 </body>

@@ -8,7 +8,7 @@ const RISK_STATUS = { gap: ['Control gap', 'badge-red'], unresolved: ['Unresolve
 const SEVERITY = { high: 'badge-red', medium: 'badge-amber', low: '' };
 const DOC_HOSTS = ['docs.aws.amazon.com', 'www.cisecurity.org', 'www.nist.gov', 'nvlpubs.nist.gov'];
 
-const state = { kb: null, folders: [], assessments: [], active: null, category: 0, steps: [], step: 0, dirty: false };
+const state = { kb: null, folders: [], assessments: [], active: null, category: 0, steps: [], step: 0, dirty: false, pendingRisk: null };
 let saveTimer;
 let saving = Promise.resolve();
 let editVersion = 0;
@@ -90,7 +90,7 @@ function showSaveError(error) {
 /* Router ------------------------------------------------------------------------- */
 let lastHash = location.hash;
 async function route() {
-  const [, kind, id] = (location.hash.match(/^#\/(f|a|r)\/([\w-]+)$/) || []);
+  const [, kind, id] = (location.hash.match(/^#\/(f|a|r|s)\/([\w-]+)$/) || []);
   try {
     if (state.dirty) await save();
   } catch (error) {
@@ -104,11 +104,28 @@ async function route() {
   try {
     if (kind === 'a') await renderEditor(id);
     else if (kind === 'r') await renderReport(id);
+    else if (kind === 's') await renderSteps(id);
     else await renderFolders(kind === 'f' ? id : null);
   } catch (error) {
     view().innerHTML = `<div class="card empty"><h3>${error.status === 404 ? 'Not found' : 'Something went wrong'}</h3><p>${esc(error.message)}</p><a class="btn" href="#/">Back to assessments</a></div>`;
   }
   window.scrollTo(0, 0);
+  openPendingRisk();
+}
+
+/* A task clicked on the step guide page opens its full explanation on the advisory page. */
+function openPendingRisk() {
+  const target = state.pendingRisk && document.getElementById(state.pendingRisk);
+  state.pendingRisk = null;
+  if (!target) return;
+  const card = target.closest('.service');
+  if (card?.classList.contains('minimized')) $(`[data-svc-min="${card.id}"]`)?.click();
+  target.open = true;
+  target.scrollIntoView({ block: 'center' });
+  target.classList.remove('flash');
+  void target.offsetWidth;
+  target.classList.add('flash');
+  target.querySelector('summary')?.focus({ preventScroll: true });
 }
 
 /* Route line shown on every workspace page: folder → answer → review → advisory. */
@@ -461,18 +478,27 @@ function stepGraph(stage, number, notes) {
     </div></div>`;
 }
 
-function actionPlan(report) {
+function actionPlan(report, id) {
   const stages = planStages(report);
-  return `<section class="card plan collapsed" id="plan">
-    <div class="plan-head"><span class="eyebrow">// your step guide</span><h2>What to do next</h2>
-      <p>${stages.length ? 'Follow the steps in order. Each step branches to the AWS services involved and then to the tasks. Click a task to open its full explanation and AWS guide.' : 'No gaps, open questions or planned controls to follow up. Your stated plan is clear.'}</p>
-      <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div>
-      ${stages.length ? `<div class="plan-tools">
-        <button type="button" class="plan-btn" data-plan-toggle aria-controls="plan-guide" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show the steps</span></button>
-        <button type="button" class="plan-btn plan-skip" data-plan-skip>Go to details by service <span aria-hidden="true">&darr;</span></button>
-      </div>` : ''}</div>
+  return `<section class="card plan" id="plan">
+    <div class="plan-head"><span class="eyebrow">// how to read it</span>
+      <ol class="plan-howto"><li><b>1</b><span>Work through the steps from top to bottom.</span></li><li><b>2</b><span>Open a service to see its tasks, or use <em>Show all</em>.</span></li><li><b>3</b><span>Click a task for its full explanation and the AWS guide.</span></li></ol>
+      <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div></div>
     <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1, report.dataset_notes)).join('')}</div>
-    <div class="plan-foot"><p>This advisory is final. For a separate change, start a new assessment.</p><button type="button" class="plan-btn" data-plan-hide aria-controls="plan-guide"><span class="chev chev-up" aria-hidden="true"></span>Hide the steps</button></div>
+    <div class="plan-foot"><p>This advisory is final. For a separate change, start a new assessment.</p><a class="plan-btn" href="#/r/${esc(id)}"><span aria-hidden="true">&larr;</span>Back to the advisory</a></div>
+  </section>`;
+}
+
+/* The advisory's pointer to its step guide page. */
+function stepGuideCard(report, id) {
+  const stages = planStages(report);
+  const tasks = stages.reduce((sum, stage) => sum + stage.tasks.length, 0);
+  return `<section class="card guide-card">
+    <div class="guide-card-text"><span class="eyebrow">// your step guide</span><h2>What to do next</h2>
+      <p>${stages.length ? `${stages.length} ${stages.length === 1 ? 'step' : 'steps'} and ${tasks} ${tasks === 1 ? 'task' : 'tasks'}, in the order to do them. Each task links back to its full explanation here.`
+        : 'No gaps, open questions or planned controls to follow up. Your stated plan is clear.'}</p>
+      ${stages.length ? `<ul class="guide-card-steps">${stages.map((stage, index) => `<li class="tone-${stage.tone}"><b>${index + 1}</b>${esc(stage.title)}<span>${stage.tasks.length}</span></li>`).join('')}</ul>` : ''}</div>
+    ${stages.length ? `<a class="btn btn-primary btn-lg" href="#/s/${esc(id)}">Open the step guide <span aria-hidden="true">&rarr;</span></a>` : ''}
   </section>`;
 }
 
@@ -579,36 +605,10 @@ function flow(graph) {
   lit.filter(path => !trunk.includes(path)).forEach(path => start(path, 0, FLOW_BRANCH_MS, 'ease-out'));
 }
 
-function initPlan() {
+function initPlan(reportId) {
   const plan = $('#plan');
   if (!plan) return;
   const graphs = $$('[data-graph]', plan);
-  // The step guide starts folded so the per-service details are in view; Show the steps opens it.
-  const toggle = $('[data-plan-toggle]', plan);
-  const setCollapsed = collapsed => {
-    plan.classList.toggle('collapsed', collapsed);
-    if (!toggle) return;
-    toggle.setAttribute('aria-expanded', String(!collapsed));
-    $('[data-label]', toggle).textContent = collapsed ? 'Show the steps' : 'Hide the steps';
-  };
-  if (toggle) {
-    toggle.addEventListener('click', () => {
-      const collapsed = !plan.classList.contains('collapsed');
-      setCollapsed(collapsed);
-      if (!collapsed) redraw();
-    });
-  }
-  // A second Hide the steps at the bottom, so a long guide can be closed without scrolling back up.
-  $('[data-plan-hide]', plan)?.addEventListener('click', () => {
-    setCollapsed(true);
-    plan.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toggle?.focus({ preventScroll: true });
-  });
-  $('[data-plan-skip]', plan)?.addEventListener('click', () => {
-    const details = document.getElementById('details');
-    details?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    details?.focus({ preventScroll: true });
-  });
   // A redraw rebuilds the lines, so re-light whatever the pointer is still resting on.
   const redraw = () => graphs.forEach(graph => {
     drawEdges(graph);
@@ -667,14 +667,12 @@ function initPlan() {
   });
   plan.addEventListener('click', event => {
     const task = event.target.closest('[data-risk]');
-    const target = task && document.getElementById(task.dataset.risk);
-    if (!target) return;
-    target.open = true;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.classList.remove('flash');
-    void target.offsetWidth;
-    target.classList.add('flash');
+    if (!task) return;
+    state.pendingRisk = task.dataset.risk;
+    location.hash = `#/r/${reportId}`;
   });
+  // Step 1 opens with its services unfolded, so there is something to read straight away.
+  $('.guide-step [data-step-all]', plan)?.click();
 }
 
 /* Advisory report --------------------------------------------------------------- */
@@ -728,16 +726,29 @@ async function renderReport(id) {
       <div class="card stat"><strong>${count('not_applicable')}</strong><span>Not applicable</span></div>
     </div>
     <div class="stack">
-      ${concerns.length ? `<div class="alert alert-warn"><strong>Clarify these requirements</strong><ul class="plain-list">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+      ${report.recommendations.length ? stepGuideCard(report, id) : ''}
+      ${concerns.length ? `<details class="card clarify"><summary class="card-head"><span class="grow"><strong>${concerns.length} ${concerns.length === 1 ? 'thing' : 'things'} to clarify</strong><small>Requirements you left open or that contradict each other. Settle them when you can.</small></span><span class="clarify-open" aria-hidden="true">Show</span></summary>
+        <ul class="plain-list card-body">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? actionPlan(report) + `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2>${many ? '<button type="button" class="svc-menu" data-svc-menu aria-controls="svc-bar" aria-expanded="false" aria-label="Show or minimize services" title="Show or minimize services"><svg class="dots" viewBox="0 0 18 4" width="18" height="4" aria-hidden="true" focusable="false"><circle cx="2" cy="2" r="2"/><circle cx="9" cy="2" r="2"/><circle cx="16" cy="2" r="2"/></svg></button>' : ''}${serviceBar}</div>` : ''}
+      ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2>${many ? '<button type="button" class="svc-menu" data-svc-menu aria-controls="svc-bar" aria-expanded="false" aria-label="Show or minimize services" title="Show or minimize services"><svg class="dots" viewBox="0 0 18 4" width="18" height="4" aria-hidden="true" focusable="false"><circle cx="2" cy="2" r="2"/><circle cx="9" cy="2" r="2"/><circle cx="16" cy="2" r="2"/></svg></button>' : ''}${serviceBar}</div>` : ''}
       ${services || '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
-  initPlan(report);
   initServiceBar();
+}
+
+/* Step guide page: the advisory's steps on a page of their own. */
+async function renderSteps(id) {
+  const { report, assessment_id: assessmentId } = await api.get(`/api/reports/${id}`);
+  const stages = planStages(report);
+  const tasks = stages.reduce((sum, stage) => sum + stage.tasks.length, 0);
+  view().innerHTML = assessmentRoute(3, { assessmentId, reportId: id }, 'Step guide') + `<a href="#/r/${esc(id)}">&larr; Back to the advisory</a>
+    <div class="page-head"><div><h1>What to do next</h1><p>${esc(report.title)} · ${stages.length} ${stages.length === 1 ? 'step' : 'steps'}, ${tasks} ${tasks === 1 ? 'task' : 'tasks'}</p></div>
+      <a class="btn" href="#/r/${esc(id)}">View the full advisory</a></div>
+    ${stages.length ? actionPlan(report, id) : `<div class="card empty"><h3>Nothing to follow up</h3><p>Your stated plan has no gaps, open questions or planned controls to check.</p><a class="btn" href="#/r/${esc(id)}">Back to the advisory</a></div>`}`;
+  initPlan(id);
 }
 
 function initServiceBar() {
