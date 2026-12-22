@@ -591,7 +591,7 @@ async function renderReport(id) {
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
         return `<details class="risk" id="${riskAnchor(service, risk)}"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
-          <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc(risk.severity)} priority</span>${(count => count ? `<span class="badge badge-watch">${count} to watch</span>` : '')(watchFor(report.dataset_notes, service, risk).length)}</summary>
+          <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc((PRIORITY[risk.severity] || [`${risk.severity} priority`])[0])}</span>${(count => count ? `<span class="badge badge-watch">${count} to watch</span>` : '')(watchFor(report.dataset_notes, service, risk).length)}</summary>
           <div class="risk-body"><p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>
           ${notesFor(service).filter(note => note.risk_id === risk.id).map(note => `<p><strong>${note.kind === 'finding' ? 'Watch for' : 'Also check'}:</strong> ${esc(note.excerpt)}</p>`).join('')}
           <div class="links"><a href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">AWS documentation &nearr;</a>${risk.frameworks.map(f =>
