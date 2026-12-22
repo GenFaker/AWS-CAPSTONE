@@ -1822,3 +1822,94 @@ body::after { border-color: rgba(255, 255, 255, .07); box-shadow: 0 0 0 40px #00
 @media (max-width: 720px) { .tour-burst-mark { display: none; } }
 @media (max-width: 720px) { .hero-v2 .hero-facts { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .hero-v2 .hero-facts li { padding: 10px 6px; font-size: 11px; text-align: center; } .hero-v2 .hero-facts li + li { border-left: 1px solid rgba(255, 255, 255, .07); } }
 
+
+/* ================= App pages v2: glass + ASCII style =================
+   Panels are glass, primary actions are white pills, secondary actions glass pills, the
+   active state is white; orange stays only as a small brand accent. Status colours keep
+   their meaning (red gap, yellow open, green done). */
+:root { --glass: rgba(14, 18, 21, .72); --glass-line: rgba(255, 255, 255, .08); --glass-head: rgba(255, 255, 255, .03); }
+
+/* Panels */
+.card, .card.service, .sg-nav, .sg-step-head, .sg-service, .route { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 18px; box-shadow: 0 20px 60px -30px rgba(0, 0, 0, .7);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.card-head, .sg-progress, .sg-service h3, .folder-list-head, .card > header { background: var(--glass-head); border-color: var(--glass-line); }
+.card .card-head + *, .card hr { border-color: var(--glass-line); }
+.question, .answer-list li + li, .sg-task + .sg-task, .risk + .risk, details.risk, .table th, .table td, table th, table td { border-color: var(--glass-line); }
+
+/* Page headings */
+.page-head h1, main h1 { font-size: clamp(26px, 3.2vw, 36px); font-weight: 500; letter-spacing: -.035em; line-height: 1.1; }
+.page-head p { font-size: 14px; color: rgba(255, 255, 255, .5); }
+h2, h3 { letter-spacing: -.02em; }
+
+/* Buttons */
+.btn { height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--glass-line); background: rgba(60, 74, 78, .3); color: #fff; font: 600 13px/1 var(--font); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.btn:hover { background: rgba(70, 86, 90, .5); border-color: rgba(255, 255, 255, .14); }
+.btn-primary, .btn-primary:hover, .mock-generate { background: #fff; border-color: #fff; color: #0b0b0b; }
+.btn-primary:hover { box-shadow: 0 8px 24px rgba(255, 255, 255, .16); }
+.btn-lg, .guide-card .btn-lg, .tour-next .btn-primary { height: 40px; padding: 0 20px; font-size: 14px; }
+.btn-danger, .btn.danger, .btn-ghost-danger { color: #ff8a8e; }
+
+/* Inputs */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select { border-radius: 10px; border-color: var(--glass-line); background-color: rgba(5, 7, 10, .7); }
+
+/* Route bar: white, like the "Your path" card */
+.route { padding: 16px 22px 14px; }
+.station::before, .station.done::before, .station.current::before { background: rgba(255, 255, 255, .12); }
+.station.done::before, .station.current::before { background: rgba(255, 255, 255, .7); }
+.stop { border: 0; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .7); font: 600 11px/1 var(--mono); }
+.station.done .stop { background: rgba(255, 255, 255, .16); color: #fff; }
+.station.current .stop { background: #fff; color: #000; }
+.station-label { color: rgba(255, 255, 255, .5); font-family: var(--font); text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; }
+.station.current .station-label { color: #fff; }
+.station-note, .station.current small { color: rgba(255, 255, 255, .5); font-family: var(--mono); }
+
+/* Active states white instead of orange */
+.folder-list .active, .folder-list [aria-current="page"], .folder-list a.current { box-shadow: inset 2px 0 0 #fff; background: rgba(255, 255, 255, .06); }
+progress::-webkit-progress-value, .bar > i, .progress > i { background: #fff; }
+.sg-progress progress::-webkit-progress-value { background: #fff; }
+.sg-progress progress::-moz-progress-bar { background: #fff; }
+.sg-jump.current { background: rgba(255, 255, 255, .06); box-shadow: inset 2px 0 0 #fff; }
+.sg-jump.current .sg-num { background: #fff; border-color: #fff; color: #000; }
+.sg-step-head::before { background: var(--rainbow); height: 1.5px; }
+.sg-step-head .sg-kicker { color: rgba(255, 255, 255, .5); }
+.sg-service h3::before { background: rgba(255, 255, 255, .6); }
+.sg-done-toggle { border-color: rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .04); color: #fff; border-radius: 999px; }
+.sg-done-toggle:hover { border-color: rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .08); }
+.question.answered { border-left-color: rgba(255, 255, 255, .5); }
+
+/* Advisory pieces */
+.stat, .stats > * { background: var(--glass); border-color: var(--glass-line); border-radius: 14px; }
+.details-title::after { background: var(--glass-line); }
+.guide-card .eyebrow { color: rgba(255, 255, 255, .5); }
+
+/* How it works previews mirror the new app look */
+.tour.console .mock-folder:first-child, .tour.console .mock-folder:first-child .mock-tab { border-color: #fff; }
+.tour .mock-pills span { border-radius: 999px; }
+.tour .mock-pills .on { background: #fff; border-color: #fff; color: #0b0b0b; }
+.tour .mock-tree .done::before { background: #fff; border-color: #fff; }
+.tour .mock-tree .now { color: #fff; }
+.tour .mock-tree .now::before { border-color: #fff; }
+.tour .mock-ask small { color: rgba(255, 255, 255, .5); }
+.mock-generate { display: inline-flex; align-items: center; height: 40px; padding: 0 20px; border-radius: 999px; font: 600 14px/1 var(--font); }
+.tour.console .mock-folder, .tour.console .mock-ask, .tour.console .mock-tally, .tour.console .m-step, .tour.console .m-svcs span, .tour.console .m-tasks span { border-radius: 14px; border-color: var(--glass-line); background: rgba(255, 255, 255, .03); }
+.tour .tour-window .console-bar b, .how-v2 .tour .console-bar b { color: #fff; }
+.folder-list a[aria-current="true"] { background: rgba(255, 255, 255, .06); }
+.folder-list a[aria-current="true"]::before { background: #fff; }
+.station .here, .station.current .here, .station-note { color: rgba(255, 255, 255, .5); font-family: var(--mono); }
+.guide-card, .home .tour-next { border: 1.5px solid transparent; border-radius: 18px; background: linear-gradient(#05070a, #05070a) padding-box, var(--rainbow) border-box; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.to-top { background: rgba(60, 74, 78, .45); border: 1px solid var(--glass-line); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+/* Question screen */
+.tree-cat.active > .tree-label::before, .tree-cat.active .tree-label::before { background: #fff; border-color: #fff; box-shadow: none; }
+.tree-step.current { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); color: #fff; border-radius: 10px; }
+.tree-step.current .dot { border-color: #fff; background: transparent; box-shadow: inset 0 0 0 2.5px #05070a, inset 0 0 0 6px #fff; }
+.tree-step.current .n { color: rgba(255, 255, 255, .7); }
+.tree-step.done .dot { background: rgba(255, 255, 255, .7); border-color: rgba(255, 255, 255, .7); }
+.segmented label > span { border-radius: 999px; border-color: var(--glass-line); background: rgba(255, 255, 255, .03); padding-left: 16px; padding-right: 16px; }
+.segmented label:hover > span { border-color: rgba(255, 255, 255, .25); }
+.segmented input:checked + span { background: #fff; border-color: #fff; color: #0b0b0b; }
+.segmented input:focus-visible + span { outline: 2px solid rgba(255, 255, 255, .6); outline-offset: 2px; }
+.question.answered { border-left-color: rgba(255, 255, 255, .35); }
+.eyebrow { color: rgba(255, 255, 255, .45); }
+.hero-v2 .hero-tag, .home .eyebrow { color: rgba(255, 255, 255, .7); }
+.tree-step.current .dot { box-shadow: none; border-color: #fff; }
+.tree-step.current .dot::before { background: #fff; }
