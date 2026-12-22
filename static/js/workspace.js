@@ -476,7 +476,7 @@ function stepGuide(report, id) {
       <header class="sg-step-head"><span class="sg-num sg-num-lg">${index + 1}</span>
         <div class="grow"><span class="sg-kicker">Step ${index + 1} of ${stages.length}</span><h2>${esc(stage.title)}</h2><p>${esc(stage.lead)}</p>
           <p class="sg-todo">When you finish a task, click "Mark as done".</p></div>
-        <span class="sg-step-count" data-sg-stepcount="${index + 1}">0/${stage.tasks.length}</span></header>
+        <span class="sg-step-count" data-sg-stepcount="${index + 1}">0 of ${stage.tasks.length} done</span></header>
       ${stage.branches.map(({ service, risks }) => `<div class="sg-service">
         <h3>${esc(service.name)}<span>${risks.length} ${risks.length === 1 ? 'task' : 'tasks'}</span></h3>
         <ul class="sg-tasks">${risks.map(risk => {
@@ -488,7 +488,7 @@ function stepGuide(report, id) {
             <div class="grow"><span class="sg-pri sg-pri-${esc(risk.severity)}">${esc(label)}</span>
               <strong class="sg-task-name">${esc(risk.title)}</strong>
               <p>${esc(risk.action)}</p>
-              <div class="sg-task-actions"><label class="sg-done-toggle" for="sg-c-${index}-${esc(service.service_id)}-${risks.indexOf(risk)}" aria-hidden="true"><span class="when-todo">Mark as done</span><span class="when-done">Done &#10003;</span></label>
+              <div class="sg-task-actions"><label class="sg-done-toggle" for="sg-c-${index}-${esc(service.service_id)}-${risks.indexOf(risk)}" aria-hidden="true"><svg class="sg-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="when-todo">Mark as done</span><span class="when-done">Done</span></label>
               <button type="button" class="sg-more" data-risk="${riskAnchor(service, risk)}">Full details${watching ? ` · ${watching} to watch` : ''} <span aria-hidden="true">&rarr;</span></button></div></div>
           </li>`;
         }).join('')}</ul></div>`).join('')}
@@ -516,7 +516,7 @@ function initStepGuide(reportId) {
       const inStep = $$('[data-sg-check]', step);
       const finished = inStep.filter(box => box.checked).length;
       $(`[data-sg-count="${step.dataset.sgStep}"]`, root).textContent = `${finished} of ${inStep.length} done`;
-      $(`[data-sg-stepcount="${step.dataset.sgStep}"]`, root).textContent = `${finished}/${inStep.length}`;
+      $(`[data-sg-stepcount="${step.dataset.sgStep}"]`, root).textContent = `${finished} of ${inStep.length} done`;
       step.classList.toggle('complete', finished === inStep.length);
       $(`[data-sg-jump="${step.id}"]`, root).classList.toggle('complete', finished === inStep.length);
     });

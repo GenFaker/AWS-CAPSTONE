@@ -1560,3 +1560,81 @@ html::before {
   100% { background-position: -20% -10%, 130% 110%; opacity: .75; }
 }
 @media (prefers-reduced-motion: reduce) { html::before { animation: none; } }
+
+/* ===== Step guide, finished look =====
+   One accent system (orange = where you are, green = done), every step and service is a
+   proper panel, and tasks are rows inside their service rather than loose cards. */
+.sg { gap: 28px; }
+.sg-main { display: grid; gap: 0; }
+.sg-step:not([hidden]) { gap: 20px; }
+
+/* Left: progress + steps */
+.sg-nav { border-radius: var(--r); overflow: hidden; }
+.sg-progress { padding: 20px 22px; gap: 10px; }
+.sg-progress strong { font-size: 15px; }
+.sg-progress progress { height: 6px; border-radius: 6px; }
+.sg-progress progress::-webkit-progress-bar { background: #222b35; border-radius: 6px; }
+.sg-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; transition: width .4s ease; }
+.sg-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 6px; }
+.sg-steps { padding: 10px; gap: 4px; }
+.sg-jump, .sg-jump.current { --tone: var(--accent); --tone-soft: rgba(255, 153, 0, .1); }
+.sg-jump { padding: 12px 14px; border: 0; }
+.sg-jump.current { background: rgba(255, 153, 0, .08); box-shadow: inset 3px 0 0 var(--accent); }
+.sg-jump strong { font-size: 14.5px; }
+.sg-jump .sg-num { border-radius: 50%; width: 28px; height: 28px; border: 2px solid #2b3541; background: transparent; color: var(--muted); font: 700 12px/1 var(--mono); }
+.sg-jump.current .sg-num { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.sg-jump.complete .sg-num { border-color: var(--ok); background: rgba(74, 222, 128, .12); color: var(--ok); }
+.sg-tip { margin: 0 22px; padding: 14px 0 18px; font-size: 13px; color: var(--faint); }
+
+/* Step header as a panel */
+.sg-step-head { position: relative; display: flex; align-items: flex-start; gap: 20px; padding: 26px 28px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.sg-step-head::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent); }
+.sg-step.complete .sg-step-head::before { background: var(--ok); }
+.sg-step-head .sg-num-lg { display: none; }
+.sg-step-head .sg-kicker { color: var(--accent-text); }
+.sg-step-head h2 { font-size: 26px; }
+.sg-step-head p { max-width: 620px; }
+.sg-step-head .sg-todo { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+.sg-step-count { align-self: flex-start; padding: 7px 12px; border: 1px solid #2b3541; border-radius: 999px; background: var(--bg); color: var(--muted); font: 600 12.5px/1 var(--mono); white-space: nowrap; }
+.sg-step.complete .sg-step-count { border-color: rgba(74, 222, 128, .4); color: var(--ok); background: rgba(74, 222, 128, .08); }
+
+/* Service = one panel, tasks = rows */
+.sg-service { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.sg-service h3 { margin: 0; padding: 14px 22px; border-bottom: 1px solid var(--border); background: #0e1318; font-size: 15px; align-items: center; }
+.sg-service h3::before { width: 8px; height: 8px; background: var(--accent); }
+.sg-service h3 span { margin-left: auto; font-size: 12.5px; color: var(--faint); }
+.sg-tasks { gap: 0; }
+.sg-task, .sg-task:hover { padding: 20px 22px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.sg-task + .sg-task { border-top: 1px solid var(--border); }
+.sg-task-name { margin-top: 8px; font-size: 16.5px; }
+.sg-task p { font-size: 14.5px; color: #aab6c2; }
+
+/* Priority as a small pill */
+.sg-pri { padding: 4px 9px 4px 8px; border-radius: 999px; border: 1px solid #2b3541; font-size: 11.5px; letter-spacing: .06em; }
+.sg-pri-high { border-color: rgba(229, 72, 77, .4); color: #ff8a8e; background: rgba(229, 72, 77, .08); }
+.sg-pri-medium { border-color: rgba(250, 204, 21, .35); color: #fbd75b; background: rgba(250, 204, 21, .07); }
+.sg-pri::before { width: 7px; height: 7px; }
+
+/* Mark as done */
+.sg-task-actions { margin-top: 16px; gap: 18px; }
+.sg-done-toggle { gap: 8px; height: 36px; padding: 0 16px 0 12px; border-color: rgba(255, 153, 0, .5); color: var(--accent-text); background: rgba(255, 153, 0, .06); }
+.sg-done-toggle:hover { border-color: var(--accent); background: rgba(255, 153, 0, .12); }
+.sg-tick { width: 15px; height: 15px; flex: none; }
+.sg-task.done .sg-done-toggle { border-color: transparent; background: var(--ok); color: #05210f; }
+.sg-task.done { opacity: 1; }
+.sg-task.done .sg-task-name { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(139, 154, 167, .6); }
+.sg-task.done p, .sg-task.done .sg-pri { opacity: .55; }
+
+.sg-step-foot { padding-top: 6px; border-top: 0; }
+
+@media (max-width: 720px) {
+  .sg-step-head { flex-direction: column; gap: 12px; padding: 20px; }
+  .sg-step-count { display: inline-block; }
+  .sg-task, .sg-task:hover { padding: 18px; }
+  .sg-service h3 { padding: 12px 18px; }
+}
+.sg-step-head p.sg-todo { max-width: none; }
+.sg-step-head > .grow { min-width: 0; }
+
+.sg-step-head > .grow { flex: 1 1 auto; }
+
