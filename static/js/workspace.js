@@ -155,7 +155,7 @@ async function renderFolders(folderId) {
   const rows = items.map(a => {
     const p = progressOf(a);
     const finished = a.report_count > 0;
-    return `<tr><td><a class="title-link" href="#/a/${esc(a.id)}">${esc(a.title)}</a></td>
+    return `<tr class="row-link"><td><a class="title-link" href="#/a/${esc(a.id)}">${esc(a.title)}</a></td>
       <td class="muted">${esc(scopeLabel(a.scope))}</td>
       <td><div class="mini-progress"><progress max="100" value="${p.percent}"></progress><span class="small muted">${p.answered}/${p.total}</span></div></td>
       <td>${finished ? '<span class="badge badge-green">Finished</span>' : `<span class="badge${a.plan_status === 'ready' ? ' badge-blue' : ''}">${esc(PLAN_STATUS[a.plan_status] || a.plan_status)}</span>`}</td>

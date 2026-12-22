@@ -2300,3 +2300,10 @@ body .sg-task .sg-pri-high { --dot: #ff6b6b; }
 body .sg-task .sg-pri-medium { --dot: #f5c542; }
 body .sg-task .sg-pri-low { --dot: #3ddc84; }
 body .sg-task.is-done .sg-pri, body .sg-task.done .sg-pri { opacity: .55; }
+
+/* Assessments table: the whole row opens the assessment (stretched link) */
+body tr.row-link { position: relative; cursor: pointer; transform: translateZ(0); }
+body tr.row-link .title-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+body tr.row-link:hover td { background: rgba(255, 255, 255, .05); }
+body tr.row-link:hover .title-link { text-decoration: underline; text-underline-offset: 3px; }
+body tr.row-link:focus-within td { background: rgba(255, 255, 255, .07); }
