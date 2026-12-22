@@ -2395,3 +2395,33 @@ body .rail .brand .logo { width: 38px; height: 25px; }
 body .footer-brand .logo { width: 30px; height: 19px; }
 body .tour-burst-mark { width: 104px; height: 67px; filter: drop-shadow(0 0 10px rgba(255, 255, 255, .22)) drop-shadow(0 0 18px rgba(255, 153, 0, .2)); }
 body .tour-burst-mark { width: 76px; height: 49px; }
+
+/* ===== Phones: slim floating glass tab bar instead of a heavy full-width bar ===== */
+@media (max-width: 720px) {
+  body .topbar.rail, body .topbar.rail.scrolled, body .topbar.rail.tucked {
+    left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); top: auto;
+    width: min(calc(100% - 24px), 360px); height: 54px; translate: -50% 0; transform: none;
+    border-radius: 20px; border: 1px solid rgba(255, 255, 255, .12);
+    background: rgba(8, 10, 12, .62); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 12px 32px -12px rgba(0, 0, 0, .7);
+  }
+  body .rail .topbar-inner { height: 100%; padding: 0 6px; align-items: center; }
+  body .rail .rail-link, body .rail .icon-btn.rail-link, body .rail .nav-pill a.rail-link {
+    min-height: 0; height: 46px; max-width: 84px; gap: 2px; padding: 4px 2px; font-size: 10px; letter-spacing: .01em;
+  }
+  body .rail .rail-icon, body .rail .rail-link > svg, body .rail .icon-btn.rail-link svg { width: 22px; height: 22px; padding: 0; }
+  body .rail .rail-link::before { width: 48px; height: 38px; }
+  body, body.home, body.auth-page { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  body .rail .menu-panel { bottom: calc(100% + 12px); }
+}
+@media (max-width: 720px) and (max-height: 480px) {
+  body .topbar.rail, body .topbar.rail.scrolled, body .topbar.rail.tucked { height: 46px; bottom: 6px; }
+  body .rail .rail-link, body .rail .icon-btn.rail-link { height: 40px; }
+  body .rail .rail-link > span:last-child { display: none; }
+}
+@media (max-width: 560px) {
+  body .svc-list > .card.service > .card-head { position: relative; }
+  body .svc-list > .card.service > .card-head > .svc-min { position: absolute; top: 14px; right: 14px; margin: 0; }
+  body .svc-list > .card.service > .card-head > .grow { flex: 1 1 100%; min-width: 0; }
+  body .svc-list > .card.service > .card-head > .grow > .row.wrap { padding-right: 84px; }
+}
