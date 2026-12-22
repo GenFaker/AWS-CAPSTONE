@@ -162,7 +162,7 @@ function renderHeader(user) {
   });
 }
 
-const LOGO = `<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="wa-ink" x1="0" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse"><stop offset=".56" stop-color="#f4f7f9"/><stop offset=".72" stop-color="#ff9900"/></linearGradient><clipPath id="wa-cut"><rect x="0" y="15" width="64" height="35"/></clipPath></defs><rect width="64" height="64" rx="14" fill="#0b0f13"/><rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#ffffff" stroke-opacity=".12"/><g clip-path="url(#wa-cut)" fill="none" stroke="url(#wa-ink)" stroke-width="6" stroke-linejoin="miter" stroke-miterlimit="10"><path d="M7 11 17.5 54 27 27.5 36.5 54 46 11 56.5 54"/><path d="M39.6 39.5H52.4" stroke-width="5"/></g></svg>`;
+const LOGO = `<svg class="logo" viewBox="0 0 88 48" aria-hidden="true"><defs><linearGradient id="wa-ink" x1="0" y1="0" x2="88" y2="0" gradientUnits="userSpaceOnUse"><stop offset=".57" stop-color="#f4f7f9"/><stop offset=".72" stop-color="#ff9900"/></linearGradient><clipPath id="wa-cut"><rect x="0" y="11" width="88" height="27"/></clipPath></defs><rect width="88" height="48" rx="12" fill="#0b0f13"/><g clip-path="url(#wa-cut)" fill="none" stroke="url(#wa-ink)" stroke-width="5" stroke-linejoin="miter" stroke-miterlimit="12"><path d="M11 7 24 41 37 20 50 41 63 7 76 41"/><path d="M54.2 30.5H71.6" stroke-width="4"/></g></svg>`;
 
 function renderFooter() {
   if ($('#site-footer')) return;

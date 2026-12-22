@@ -2363,3 +2363,9 @@ body .rail .rail-link[aria-current="page"], body .rail .rail-link.is-here { colo
 body .rail .rail-link[aria-current="page"] .rail-icon, body .rail .rail-link.is-here svg { color: var(--accent); filter: drop-shadow(0 0 6px rgba(255, 153, 0, .45)); }
 body .rail .icon-btn.rail-link.is-here { color: var(--accent); }
 body .rail .rail-link[aria-current="page"] > span, body .rail .rail-link.is-here > span { color: var(--accent); }
+
+/* Wide, short WA logo */
+body .logo { width: 48px; height: 26px; }
+body .rail .brand .logo { width: 62px; height: 34px; }
+body .footer-brand .logo { width: 36px; height: 20px; }
+body .brand:hover .logo { transform: scale(1.04); }
