@@ -440,9 +440,8 @@ async function generate() {
   }
 }
 
-/* Step guide: each step of work drawn as a graph. The step card branches with curved
-   lines to the AWS services involved, and each service branches to its tasks. Tasks link
-   down to the full explanation in the details. */
+/* Step guide: the work grouped into steps (gaps, open questions, planned controls), each step
+   by AWS service. Tasks can be ticked off, and each links to its full explanation. */
 const riskAnchor = (service, risk) => `risk-${service.service_id}-${service.risks.indexOf(risk)}`;
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2 };
 
@@ -460,33 +459,85 @@ function planStages(report) {
 /* Dataset knowledge linked to a task: shown on the task itself so it is seen without opening anything. */
 const watchFor = (notes, service, risk) => (notes?.[service.service_id] || []).filter(note => note.risk_id === risk.id);
 
-function stepGraph(stage, number, notes) {
-  const root = `step-${number}`;
-  const svc = service => `${root}-${service.service_id}`;
-  return `<div class="guide-step">
-    <div class="graph tone-${stage.tone}" data-graph>
-      <div class="g-root"><div class="gnode groot" id="${root}"><span class="step-badge">${number}</span><span class="pnode-kicker">Step ${number}</span><strong>${esc(stage.title)}</strong>
-        <small>${esc(stage.lead)}</small>
-        <span class="sevbar">${stage.tasks.map(t => `<i class="sev-${esc(t.severity)}"></i>`).join('')}</span>
-        <span class="root-count">${stage.tasks.length} ${stage.tasks.length === 1 ? 'task' : 'tasks'}</span>
-        <button type="button" class="step-all" data-step-all aria-pressed="false"><span class="twisty" aria-hidden="true"></span><span data-label>Show all</span></button></div></div>
-      <div class="g-rows">${stage.branches.map(({ service, risks }) => `<div class="g-row">
-        <button type="button" class="gnode gsvc" id="${svc(service)}" data-from="${root}" aria-expanded="false" aria-controls="${svc(service)}-tasks"><span class="twisty" aria-hidden="true"></span><strong>${esc(service.name)}</strong><span class="n">${risks.length}</span></button>
-        <div class="g-tasks" id="${svc(service)}-tasks" hidden>${risks.map(risk => `<button type="button" class="gnode gtask" data-from="${svc(service)}" data-risk="${riskAnchor(service, risk)}">
-          <span class="sev sev-${esc(risk.severity)}"></span><span class="grow"><strong>${esc(risk.title)}</strong><small>${esc(risk.action)}</small>${watchFor(notes, service, risk).slice(0, 1).map(note => `<span class="gwatch">${note.kind === 'finding' ? 'Watch for' : 'Also check'}: ${esc(note.excerpt)}</span>`).join('')}</span><span class="go" aria-hidden="true">&rarr;</span></button>`).join('')}</div>
-      </div>`).join('')}</div>
-    </div></div>`;
+const PRIORITY = { high: ['High priority', 'badge-red'], medium: ['Medium priority', 'badge-amber'], low: ['Low priority', ''] };
+const taskKey = (service, risk) => `${service.service_id}:${risk.id}`;
+
+function stepGuide(report, id) {
+  const stages = planStages(report);
+  const total = stages.reduce((sum, stage) => sum + stage.tasks.length, 0);
+  const nav = `<aside class="card sg-nav" aria-label="Steps">
+      <div class="sg-progress"><div class="spread"><strong data-sg-done>0 of ${total} done</strong><span class="muted small" data-sg-pct>0%</span></div>
+        <progress max="${total}" value="0" data-sg-bar aria-label="Tasks done"></progress></div>
+      <ol class="sg-steps">${stages.map((stage, index) => `<li><button type="button" class="sg-jump tone-${stage.tone}" data-sg-jump="sg-step-${index + 1}">
+        <span class="sg-num">${index + 1}</span><span class="grow"><strong>${esc(stage.title)}</strong><small data-sg-count="${index + 1}">0 of ${stage.tasks.length} done</small></span></button></li>`).join('')}</ol>
+      <p class="sg-tip">Tick a task when it is done. Your ticks are saved on this device.</p>
+    </aside>`;
+  const steps = stages.map((stage, index) => `<section class="card sg-step tone-${stage.tone}" id="sg-step-${index + 1}" data-sg-step="${index + 1}">
+      <header class="sg-step-head"><span class="sg-num sg-num-lg">${index + 1}</span>
+        <div class="grow"><span class="sg-kicker">Step ${index + 1} of ${stages.length}</span><h2>${esc(stage.title)}</h2><p>${esc(stage.lead)}</p></div>
+        <span class="sg-step-count" data-sg-stepcount="${index + 1}">0/${stage.tasks.length}</span></header>
+      ${stage.branches.map(({ service, risks }) => `<div class="sg-service">
+        <h3>${esc(service.name)}<span>${risks.length} ${risks.length === 1 ? 'task' : 'tasks'}</span></h3>
+        <ul class="sg-tasks">${risks.map(risk => {
+          const [label, tone] = PRIORITY[risk.severity] || [risk.severity, ''];
+          const key = taskKey(service, risk);
+          const watch = watchFor(report.dataset_notes, service, risk)[0];
+          return `<li class="sg-task" data-sg-task="${esc(key)}">
+            <label class="sg-check"><input type="checkbox" data-sg-check="${esc(key)}"><span class="sr-only">Mark "${esc(risk.title)}" as done</span></label>
+            <div class="grow"><div class="sg-task-title"><strong>${esc(risk.title)}</strong><span class="badge ${tone}">${esc(label)}</span></div>
+              <p>${esc(risk.action)}</p>
+              ${watch ? `<p class="sg-watch"><b>${watch.kind === 'finding' ? 'Watch for' : 'Also check'}:</b> ${esc(watch.excerpt)}</p>` : ''}</div>
+            <button type="button" class="sg-more" data-risk="${riskAnchor(service, risk)}">Details <span aria-hidden="true">&rarr;</span></button>
+          </li>`;
+        }).join('')}</ul></div>`).join('')}
+    </section>`).join('');
+  return `<div class="sg">${nav}<div class="sg-main">${steps}
+    <p class="sg-foot muted small">This advisory is final. For a separate change, start a new assessment. <a href="#/r/${esc(id)}">Back to the advisory</a></p></div></div>`;
 }
 
-function actionPlan(report, id) {
-  const stages = planStages(report);
-  return `<section class="card plan" id="plan">
-    <div class="plan-head"><span class="eyebrow">// how to read it</span>
-      <ol class="plan-howto"><li><b>1</b><span>Work through the steps from top to bottom.</span></li><li><b>2</b><span>Open a service to see its tasks, or use <em>Show all</em>.</span></li><li><b>3</b><span>Click a task for its full explanation and the AWS guide.</span></li></ol>
-      <div class="plan-legend"><span><i class="sev sev-high"></i>High</span><span><i class="sev sev-medium"></i>Medium</span><span><i class="sev sev-low"></i>Low priority</span></div></div>
-    <div class="guide" id="plan-guide">${stages.map((stage, index) => stepGraph(stage, index + 1, report.dataset_notes)).join('')}</div>
-    <div class="plan-foot"><p>This advisory is final. For a separate change, start a new assessment.</p><a class="plan-btn" href="#/r/${esc(id)}"><span aria-hidden="true">&larr;</span>Back to the advisory</a></div>
-  </section>`;
+function initStepGuide(reportId) {
+  const root = $('.sg');
+  if (!root) return;
+  const storeKey = `steps-done:${reportId}`;
+  let done;
+  try { done = new Set(JSON.parse(localStorage.getItem(storeKey) || '[]')); } catch { done = new Set(); }
+  const sync = () => {
+    const boxes = $$('[data-sg-check]', root);
+    boxes.forEach(box => { box.checked = done.has(box.dataset.sgCheck); box.closest('.sg-task').classList.toggle('done', box.checked); });
+    const count = boxes.filter(box => box.checked).length;
+    $('[data-sg-done]', root).textContent = `${count} of ${boxes.length} done`;
+    $('[data-sg-pct]', root).textContent = `${boxes.length ? Math.round(count / boxes.length * 100) : 0}%`;
+    $('[data-sg-bar]', root).value = count;
+    $$('[data-sg-step]', root).forEach(step => {
+      const inStep = $$('[data-sg-check]', step);
+      const finished = inStep.filter(box => box.checked).length;
+      $(`[data-sg-count="${step.dataset.sgStep}"]`, root).textContent = `${finished} of ${inStep.length} done`;
+      $(`[data-sg-stepcount="${step.dataset.sgStep}"]`, root).textContent = `${finished}/${inStep.length}`;
+      step.classList.toggle('complete', finished === inStep.length);
+      $(`[data-sg-jump="${step.id}"]`, root).classList.toggle('complete', finished === inStep.length);
+    });
+  };
+  root.addEventListener('change', event => {
+    const box = event.target.closest('[data-sg-check]');
+    if (!box) return;
+    if (box.checked) done.add(box.dataset.sgCheck); else done.delete(box.dataset.sgCheck);
+    try { localStorage.setItem(storeKey, JSON.stringify([...done])); } catch { /* Private mode: ticks last for this visit. */ }
+    sync();
+  });
+  root.addEventListener('click', event => {
+    const jump = event.target.closest('[data-sg-jump]');
+    if (jump) { const step = document.getElementById(jump.dataset.sgJump); step.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const more = event.target.closest('[data-risk]');
+    if (more) { state.pendingRisk = more.dataset.risk; location.hash = `#/r/${reportId}`; }
+  });
+  // The step in view is marked in the list on the left.
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) $$('[data-sg-jump]', root).forEach(jump => jump.classList.toggle('current', jump.dataset.sgJump === entry.target.id));
+    }), { rootMargin: '-30% 0px -60% 0px' });
+    $$('[data-sg-step]', root).forEach(step => observer.observe(step));
+  }
+  sync();
 }
 
 /* The advisory's pointer to its step guide page. */
@@ -500,179 +551,6 @@ function stepGuideCard(report, id) {
       ${stages.length ? `<ul class="guide-card-steps">${stages.map((stage, index) => `<li class="tone-${stage.tone}"><b>${index + 1}</b>${esc(stage.title)}<span>${stage.tasks.length}</span></li>`).join('')}</ul>` : ''}</div>
     ${stages.length ? `<a class="btn btn-primary btn-lg" href="#/s/${esc(id)}">Open the step guide <span aria-hidden="true">&rarr;</span></a>` : ''}
   </section>`;
-}
-
-/* Lines between graph nodes: every [data-from] node gets a curve from its source. */
-function drawEdges(graph) {
-  graph.querySelector('svg.edges')?.remove();
-  graph.dataset.lit = '';
-  graph.classList.remove('focusing');
-  graph.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
-  if (getComputedStyle(graph).flexDirection === 'column') return;
-  const box = graph.getBoundingClientRect();
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'edges');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('width', box.width);
-  svg.setAttribute('height', box.height);
-  svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
-  const mid = el => { const r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2 - box.top) + .5; };
-  // Where the trunk leaves the step card. If a service sits roughly level with the card,
-  // leave at that service's height so their link is one straight line with no kink.
-  const exits = new Map();
-  graph.querySelectorAll('.groot').forEach(root => {
-    const r = root.getBoundingClientRect();
-    const centre = mid(root);
-    const level = [...graph.querySelectorAll(`[data-from="${root.id}"]`)].map(mid)
-      .sort((p, q) => Math.abs(p - centre) - Math.abs(q - centre))[0];
-    exits.set(root.id, level !== undefined && Math.abs(level - centre) <= Math.min(28, r.height / 2 - 10) ? level : centre);
-  });
-  // Lines already on screen keep still; only lines for newly opened services draw in.
-  const seen = graph.drawnEdges || new Set();
-  graph.drawnEdges = new Set();
-  graph.querySelectorAll('[data-from]').forEach(target => {
-    const source = graph.querySelector(`#${CSS.escape(target.dataset.from)}`);
-    if (!source || !target.getClientRects().length) return;
-    const a = source.getBoundingClientRect();
-    const b = target.getBoundingClientRect();
-    const x1 = Math.round(a.right - box.left), y1 = exits.get(source.id) ?? mid(source);
-    const x2 = Math.round(b.left - box.left), y2 = mid(target);
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    if (source.classList.contains('groot')) {
-      // Step to services: one shared trunk with a rounded elbow into each service,
-      // so many services read as a tidy bus instead of a bundle of crossing curves.
-      const tx = Math.round(x1 + Math.min(28, (x2 - x1) / 2)) + .5;
-      const dy = y2 - y1, r = Math.min(12, Math.abs(dy) / 2, (x2 - tx) / 2);
-      path.setAttribute('d', Math.abs(dy) < 1 ? `M${x1} ${y1} H${x2}`
-        : `M${x1} ${y1} H${tx} V${y2 - Math.sign(dy) * r} Q${tx} ${y2} ${tx + r} ${y2} H${x2}`);
-      path.classList.add('trunk');
-    } else {
-      const bend = Math.max(24, (x2 - x1) / 2);
-      path.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
-    }
-    path.setAttribute('pathLength', '1');
-    path.classList.add('edge');
-    path.dataset.a = target.dataset.from;
-    const key = `${target.dataset.from}>${target.id || target.dataset.risk}`;
-    graph.drawnEdges.add(key);
-    if (seen.has(key)) path.classList.add('drawn');
-    path.dataset.b = target.id || '';
-    svg.append(path);
-    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    dot.setAttribute('cx', x2); dot.setAttribute('cy', y2); dot.setAttribute('r', '3.5');
-    dot.setAttribute('class', 'edge-dot');
-    svg.append(dot);
-  });
-  graph.prepend(svg);
-}
-
-/* Hovering a service or task lights up its branch and dims the rest of that step. */
-function highlight(graph, node) {
-  const svc = node ? (node.classList.contains('gsvc') ? node.id : node.dataset.from) : null;
-  // mouseover repeats as the pointer crosses child elements; only a new branch restarts the flow.
-  if (svc && svc === graph.dataset.lit) return;
-  graph.dataset.lit = svc || '';
-  graph.classList.toggle('focusing', Boolean(node));
-  graph.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
-  if (!node) { flow(graph); return; }
-  node.classList.add('hl');
-  graph.querySelectorAll(`#${CSS.escape(svc)}, [data-from="${svc}"]`).forEach(el => el.classList.add('hl'));
-  graph.querySelectorAll('path.edge').forEach(path => {
-    if (path.dataset.a === svc || path.dataset.b === svc) path.classList.add('hl');
-  });
-  // Shared trunk segments overlap, so lift the lit paths above the dimmed ones.
-  // Moving a path would restart its CSS draw animation, so retire that animation first;
-  // flow() below then runs one timed sequence for the lit branch.
-  graph.querySelectorAll('path.edge').forEach(path => path.classList.add('drawn'));
-  graph.querySelectorAll('path.edge.hl').forEach(path => path.parentNode.append(path));
-  flow(graph);
-}
-
-/* The step line into the hovered service lights up instantly; the service-to-task lines
-   on the right then flow out smoothly from the service. */
-const FLOW_BRANCH_MS = 420;
-function flow(graph) {
-  graph.getAnimations({ subtree: true }).forEach(animation => { if (animation.id === 'flow') animation.cancel(); });
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const lit = [...graph.querySelectorAll('path.edge.hl')];
-  if (!lit.length) return;
-  const trunk = lit.filter(path => path.classList.contains('trunk'));
-  const start = (path, delay, duration, easing) => {
-    const animation = path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
-      { duration, delay, easing, fill: 'backwards' });
-    animation.id = 'flow';
-  };
-  lit.filter(path => !trunk.includes(path)).forEach(path => start(path, 0, FLOW_BRANCH_MS, 'ease-out'));
-}
-
-function initPlan(reportId) {
-  const plan = $('#plan');
-  if (!plan) return;
-  const graphs = $$('[data-graph]', plan);
-  // A redraw rebuilds the lines, so re-light whatever the pointer is still resting on.
-  const redraw = () => graphs.forEach(graph => {
-    drawEdges(graph);
-    const hovered = graph.querySelector('.gsvc:hover, .gtask:hover');
-    if (hovered) highlight(graph, hovered);
-  });
-  requestAnimationFrame(redraw);
-  new ResizeObserver(redraw).observe($('.guide', plan));
-
-  // Services fold like a tree (Registry Editor style): tasks stay hidden until a service is opened.
-  // Each step has its own Show all, so a whole step can be opened without clicking service by service.
-  const syncExpandAll = () => $$('.guide-step', plan).forEach(step => {
-    const button = $('[data-step-all]', step);
-    const all = $$('.gsvc', step).every(node => node.getAttribute('aria-expanded') === 'true');
-    button.setAttribute('aria-pressed', String(all));
-    $('[data-label]', button).textContent = all ? 'Hide all' : 'Show all';
-  });
-  const setOpen = (node, open) => {
-    node.setAttribute('aria-expanded', String(open));
-    document.getElementById(node.getAttribute('aria-controls')).hidden = !open;
-    node.closest('.g-row').classList.toggle('open', open);
-  };
-  plan.addEventListener('click', event => {
-    const stepAll = event.target.closest('[data-step-all]');
-    if (stepAll) {
-      const open = stepAll.getAttribute('aria-pressed') !== 'true';
-      $$('.gsvc', stepAll.closest('.guide-step')).forEach(node => setOpen(node, open));
-      redraw();
-      syncExpandAll();
-      return;
-    }
-    const node = event.target.closest('.gsvc');
-    if (!node) return;
-    setOpen(node, node.getAttribute('aria-expanded') !== 'true');
-    redraw();
-    syncExpandAll();
-  });
-  plan.addEventListener('keydown', event => {
-    const node = event.target.closest('.gsvc');
-    if (!node || !['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
-    event.preventDefault();
-    const open = event.key === 'ArrowRight';
-    if ((node.getAttribute('aria-expanded') === 'true') !== open) { setOpen(node, open); redraw(); syncExpandAll(); }
-    else if (open) document.getElementById(node.getAttribute('aria-controls')).querySelector('.gtask')?.focus();
-  });
-
-  graphs.forEach(graph => {
-    // Crossing the empty gap between a service and its tasks must not switch the branch off,
-    // or it would replay its flow on arrival and feel delayed. Only another node or leaving
-    // the step changes what is lit.
-    graph.addEventListener('mouseover', event => {
-      const node = event.target.closest('.gsvc, .gtask');
-      if (node) highlight(graph, node);
-    });
-    graph.addEventListener('mouseleave', () => highlight(graph, null));
-  });
-  plan.addEventListener('click', event => {
-    const task = event.target.closest('[data-risk]');
-    if (!task) return;
-    state.pendingRisk = task.dataset.risk;
-    location.hash = `#/r/${reportId}`;
-  });
-  // Step 1 opens with its services unfolded, so there is something to read straight away.
-  $('.guide-step [data-step-all]', plan)?.click();
 }
 
 /* Advisory report --------------------------------------------------------------- */
@@ -747,8 +625,8 @@ async function renderSteps(id) {
   view().innerHTML = assessmentRoute(3, { assessmentId, reportId: id }, 'Step guide') + `<a href="#/r/${esc(id)}">&larr; Back to the advisory</a>
     <div class="page-head"><div><h1>What to do next</h1><p>${esc(report.title)} · ${stages.length} ${stages.length === 1 ? 'step' : 'steps'}, ${tasks} ${tasks === 1 ? 'task' : 'tasks'}</p></div>
       <a class="btn" href="#/r/${esc(id)}">View the full advisory</a></div>
-    ${stages.length ? actionPlan(report, id) : `<div class="card empty"><h3>Nothing to follow up</h3><p>Your stated plan has no gaps, open questions or planned controls to check.</p><a class="btn" href="#/r/${esc(id)}">Back to the advisory</a></div>`}`;
-  initPlan(id);
+    ${stages.length ? stepGuide(report, id) : `<div class="card empty"><h3>Nothing to follow up</h3><p>Your stated plan has no gaps, open questions or planned controls to check.</p><a class="btn" href="#/r/${esc(id)}">Back to the advisory</a></div>`}`;
+  initStepGuide(id);
 }
 
 function initServiceBar() {
