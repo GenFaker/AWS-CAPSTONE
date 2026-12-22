@@ -2388,3 +2388,10 @@ body .home .tour-card .tour-card-inner, body .tour-card .tour-card-inner { backg
 body .tour-card .tour-burst { display: none; }
 
 body .rail .brand .logo { width: 34px; height: 14px; }
+
+/* Dot WA logo (no tile) */
+body .logo { width: 40px; height: 26px; }
+body .rail .brand .logo { width: 38px; height: 25px; }
+body .footer-brand .logo { width: 30px; height: 19px; }
+body .tour-burst-mark { width: 104px; height: 67px; filter: drop-shadow(0 0 10px rgba(255, 255, 255, .22)) drop-shadow(0 0 18px rgba(255, 153, 0, .2)); }
+body .tour-burst-mark { width: 76px; height: 49px; }

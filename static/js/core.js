@@ -162,7 +162,7 @@ function renderHeader(user) {
   });
 }
 
-const LOGO = `<svg class="logo" viewBox="9 9 70 28" aria-hidden="true"><defs><linearGradient id="wa-ink" x1="0" y1="0" x2="88" y2="0" gradientUnits="userSpaceOnUse"><stop offset=".57" stop-color="#eef3f6"/><stop offset=".70" stop-color="#ff9900"/></linearGradient></defs><g fill="none" stroke="url(#wa-ink)" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"><path d="M14 14 26 32 38 21 50 32 62 14 74 32"/></g></svg>`;
+const LOGO = `<svg class="logo" viewBox="10.5 18.5 46.5 30" aria-hidden="true"><g fill="#f4f7f9"><circle cx="14" cy="22" r="2.6"/><circle cx="16.5" cy="30" r="2.6"/><circle cx="19" cy="38" r="2.6"/><circle cx="22" cy="45" r="2.6"/><circle cx="26" cy="37" r="2.6"/><circle cx="30" cy="29" r="2.6"/><circle cx="34" cy="37" r="2.6"/><circle cx="38" cy="45" r="2.6"/></g><g fill="#ff9900"><circle cx="41.5" cy="38" r="2.6"/><circle cx="44.5" cy="30" r="2.6"/><circle cx="47.5" cy="22" r="2.6"/><circle cx="50.5" cy="30" r="2.6"/><circle cx="53.5" cy="38" r="2.6"/></g></svg>`;
 
 function renderFooter() {
   if ($('#site-footer')) return;
