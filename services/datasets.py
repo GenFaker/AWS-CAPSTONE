@@ -5,10 +5,10 @@ Any file type can be stored. Readable text is pulled out of plain-text formats
 and Office files (Word, Excel, PowerPoint, OpenDocument). Files with no readable
 text are kept for download only.
 
-Active datasets feed each new advisory: the passages that mention a recommended
-AWS service are attached to that service as reference notes, and are passed to
-the optional AI provider as context. They never change the rule engine's
-findings, which stay deterministic.
+Active datasets feed each new advisory through services/knowledge.py, which indexes
+their passages and retrieves the ones that match each finding. The word matching in
+find_notes is only the fallback for a server where the embedding model cannot run.
+Neither ever changes the rule engine's findings, which stay deterministic.
 """
 from __future__ import annotations
 
@@ -95,16 +95,22 @@ def _office_text(data: bytes, suffix: str) -> str | None:
         return None
 
 
-def _pdf_text(data: bytes) -> str | None:
+def pdf_pages(data: bytes) -> list[str] | None:
+    """The text of each page, so a passage can be traced to its page number."""
     try:
         from pypdf import PdfReader
     except ImportError:
         return None
     try:
         reader = PdfReader(io.BytesIO(data))
-        return "\n".join((page.extract_text() or "") for page in reader.pages[:400])
+        return [page.extract_text() or "" for page in reader.pages[:400]]
     except Exception:   # Malformed PDFs raise many different errors; keep the file, skip its text.
         return None
+
+
+def _pdf_text(data: bytes) -> str | None:
+    pages = pdf_pages(data)
+    return None if pages is None else "\n".join(pages)
 
 
 def extract_text(filename: str, data: bytes) -> tuple[str, str]:
@@ -213,6 +219,8 @@ class Datasets:
             if not connection.execute("SELECT 1 FROM datasets WHERE id=?", (_identifier(dataset_id),)).fetchone():
                 raise StorageNotFound("Dataset not found.")
             connection.execute("DELETE FROM datasets WHERE id=?", (_identifier(dataset_id),))
+            connection.execute("DELETE FROM knowledge_passages WHERE source_id=?", (_identifier(dataset_id),))
+            connection.execute("DELETE FROM knowledge_sources WHERE source_id=?", (_identifier(dataset_id),))
 
     def count(self) -> dict[str, int]:
         with self._tx() as connection:
@@ -295,6 +303,27 @@ def _record_passage(record: dict) -> tuple[str, str, str] | None:
     context = " ".join(value for key, value in fields.items()
                        if key not in _NOISE_KEYS and len(value) < 200 and not looks_like_code(value))
     return f"{context} {shown}", shown, "finding"
+
+
+def _identifier_of(record: dict) -> str:
+    """The record's own ID, if it has a short one, so a reader can find it in the file."""
+    fields = {str(key).strip().lower(): value for key, value in record.items()}
+    value = next((fields[key] for key in ("id", "record_id", "rule_id", "check_id", "cve") if fields.get(key)), "")
+    return " ".join(str(value).split())[:60]
+
+
+def unwrap_lines(text: str) -> str:
+    """Join lines that were only broken to fit a page, so one sentence is not read as several."""
+    lines: list[str] = []
+    for line in text.splitlines():
+        previous = lines[-1] if lines else ""
+        if (len(previous) >= 45 and not re.search(r"[.!?:;|]\s*$", previous) and line.strip() and "|" not in line
+                and not _MARKER.match(line) and not previous.startswith("#")
+                and (line.lstrip()[0].islower() or previous.rstrip()[-1:] in ",-" or re.search(r"\b(the|a|an|and|or|of|to|for|in|with|by|on)$", previous.rstrip()))):
+            lines[-1] = f"{previous.rstrip()} {line.strip()}"
+        else:
+            lines.append(line)
+    return "\n".join(lines)
 
 
 def _passages(text: str) -> list[tuple[str, str, str]]:

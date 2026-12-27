@@ -137,26 +137,25 @@ def test_delete_requires_current_revision_and_removes_saved_item(api):
     assert client.get('/api/assessments/'+item['id']).status_code==404
 
 def test_edit_during_ai_generation_preserves_newer_draft(api,monkeypatch):
-    """Generation must compare revisions again after a delayed provider returns."""
-    import asyncio
+    """Generation must compare revisions again after slow indexing or retrieval returns."""
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
     import app as module
     from models.domain import AssessmentScope
     client,application=api
     entered,release=Event(),Event()
-    async def delayed(result,settings):  # noqa: ARG001
+    def delayed(result,*_):
         entered.set()
-        await asyncio.to_thread(release.wait,5)
+        release.wait(5)
         return result
-    monkeypatch.setattr(module,'enrich_report',delayed)
+    monkeypatch.setattr(module,'add_knowledge',delayed)
     item=create(client,{'mode':'single','service_id':'s3'})
     answers={q.id:'yes' for q in application.state.knowledge_base.scope_questions(AssessmentScope.model_validate(item['scope']))}
     saved=client.put('/api/assessments/'+item['id'],json=draft(item,answers)).json()
     with ThreadPoolExecutor(max_workers=1) as pool:
         pending=pool.submit(generate,client,saved)
         try:
-            assert entered.wait(5),'Provider was not reached'
+            assert entered.wait(5),'Retrieval was not reached'
             updated=client.put('/api/assessments/'+item['id'],json=draft(saved,answers,notes='New plan entered while provider responds'))
             assert updated.status_code==200
         finally:

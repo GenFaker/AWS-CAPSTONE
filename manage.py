@@ -4,6 +4,7 @@
     python manage.py set-role --email someone@example.com --role admin
     python manage.py list-users
     python manage.py copy-datasets --from .runtime/assessments/aegis.sqlite3
+    python manage.py index-knowledge [--rebuild]
     python manage.py check-database
 
 Uses the same database as the app: DATABASE_URL if set (in the environment or
@@ -20,6 +21,7 @@ import sys
 from models.accounts import clean_email
 from services.accounts import Accounts
 from services.config import Settings, load_dotenv
+from services.datasets import Datasets
 from services.storage import PersistentWorkspace, StorageConflict
 
 
@@ -83,6 +85,18 @@ def copy_datasets(source: Path) -> None:
     print(f"Copied {copied} dataset(s); {skipped} were already there.")
 
 
+def index_knowledge(rebuild: bool) -> None:
+    """Index new datasets for the AI explanations, or rebuild the whole index."""
+    from services.evaluator import KnowledgeBase
+    from services.knowledge import BUILT_IN, KnowledgeIndex
+    index = KnowledgeIndex(open_accounts().workspace, KnowledgeBase())
+    index.refresh(seconds=float("inf"), force="all" if rebuild else None)
+    names = {row["id"]: row["name"] for row in Datasets(index.workspace).list()}
+    for source, state in index.status().items():
+        name = "Built-in rule matrix" if source == BUILT_IN else names[source]
+        print(f"{name}: {state['passages']} passages indexed, {state['skipped']} skipped (other clouds, duplicates or unreadable).")
+
+
 def check_database() -> None:
     """Check DATABASE_URL and try to connect, without ever printing the password."""
     import os
@@ -137,6 +151,8 @@ def main() -> None:
     commands.add_parser("list-users", help="List every account.")
     datasets = commands.add_parser("copy-datasets", help="Copy datasets from a local SQLite file into DATABASE_URL.")
     datasets.add_argument("--from", dest="source", default=".runtime/assessments/aegis.sqlite3")
+    index = commands.add_parser("index-knowledge", help="Index new datasets for the AI explanations.")
+    index.add_argument("--rebuild", action="store_true", help="Index everything again from scratch.")
     commands.add_parser("check-database", help="Check DATABASE_URL and test the connection.")
     args = parser.parse_args()
 
@@ -145,6 +161,10 @@ def main() -> None:
         return
     if args.command == "copy-datasets":
         copy_datasets(Path(args.source))
+        return
+
+    if args.command == "index-knowledge":
+        index_knowledge(args.rebuild)
         return
 
     accounts = open_accounts()

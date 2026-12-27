@@ -561,9 +561,115 @@ function stepGuideCard(report, id) {
   </section>`;
 }
 
+/* Finding explanations ------------------------------------------------------------
+   Each finding explains itself from its own evidence. The text starts out assembled from the rules and
+   datasets; when an AI provider is set up, opening a service asks the server to write that service's text. */
+const EXPLANATION_PARTS = [['why_it_matters', 'Why this finding matters'], ['assessment_link', 'How your answers relate to this risk'],
+  ['consequences', 'Potential consequences']];
+
+function sourceTags(part) {
+  const name = source => ({ RULE: 'Assessment rule', ANSWER: 'Your answer' })[source] || source;
+  return `<span class="fx-sources"><span class="sr-only">Based on: </span>${part.sources.map(source => `<span class="fx-tag">${esc(name(source))}</span>`).join('')}</span>`;
+}
+
+function explanationLabel(item) {
+  if (item.generator === 'offline') return '<span class="badge">From the rules and datasets</span>';
+  if (item.review) return `<span class="badge badge-green">AI text reviewed by ${esc(item.review.reviewer)}, ${esc(formatDate(item.review.reviewed_at))}</span>`;
+  return '<span class="badge badge-amber">AI text, not reviewed by an expert</span>';
+}
+
+function findingBody(risk, item, evidence, canReview) {
+  const part = ([key, title]) => `<section><h4>${title}</h4><p>${esc(item[key].text)} ${sourceTags(item[key])}</p></section>`;
+  return `<div class="fx-head">${explanationLabel(item)}${canReview && item.generator !== 'offline'
+      ? `<button type="button" class="btn btn-sm" data-review="${esc(risk.id)}">${item.review ? 'Withdraw review' : 'Mark as reviewed'}</button>` : ''}</div>
+    ${item.notice ? `<p class="fx-limit">${esc(item.notice)} <button type="button" class="fx-link" data-explain-retry>Try again</button></p>` : ''}
+    ${EXPLANATION_PARTS.map(part).join('')}
+    <section><h4>Recommended action</h4><p class="fx-action">${esc(risk.action)}</p><p>${esc(item.action_guidance.text)} ${sourceTags(item.action_guidance)}</p></section>
+    <section><h4>Supporting knowledge</h4>
+      ${item.limitation ? `<p class="fx-limit">${esc(item.limitation)}</p>` : ''}
+      ${evidence.length ? `<ol class="fx-evidence">${evidence.map(e => `<li><span class="fx-tag">${esc(e.ref)}</span><div><strong>${esc(e.source)}</strong> <span class="fx-place">${esc(e.locator)}</span>
+        <p>${esc(e.excerpt)}</p>${safeLink(e.url) !== '#' ? `<a href="${safeLink(e.url)}" target="_blank" rel="noopener noreferrer">Official page for this rule &nearr;</a>` : ''}</div></li>`).join('')}</ol>` : ''}</section>`;
+}
+
+function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canReview }) {
+  const find = riskId => report.recommendations.flatMap(s => s.risks).find(r => r.id === riskId);
+  const boxes = service => service.risks.map(risk => document.querySelector(`[data-finding="${risk.id}"]`)).filter(Boolean);
+  const draw = risk => {
+    const box = document.querySelector(`[data-finding="${risk.id}"]`);
+    if (box) box.innerHTML = findingBody(risk, report.finding_explanations[risk.id], report.finding_evidence[risk.id] || [], canReview);
+  };
+  const waiting = service => service.risks.some(r => { const item = report.finding_explanations[r.id]; return item?.generator === 'offline' && !item.notice; });
+  const running = new Map();
+  const explain = (service, retry = false) => {
+    if (!aiEnabled || (!retry && !waiting(service))) return Promise.resolve(true);
+    if (running.has(service.service_id)) return running.get(service.service_id);
+    const status = $(`[data-explain-status="${service.service_id}"]`);
+    status.hidden = false;
+    status.textContent = 'Writing AI explanations from your answers and the retrieved knowledge. You can read the text below meanwhile.';
+    boxes(service).forEach(box => box.setAttribute('aria-busy', 'true'));
+    const work = api.post(`/api/reports/${id}/explain`, { service_id: service.service_id, retry }).then(result => {
+      Object.assign(report.finding_explanations, result.explanations);
+      service.risks.forEach(draw);
+      const notice = $('[data-provider-notice]');
+      if (notice) notice.textContent = result.provider_notice;
+      status.hidden = true;
+      return true;
+    }).catch(error => {
+      status.innerHTML = `${esc(error.message)} The text below still applies. <button type="button" class="fx-link" data-explain-again="${esc(service.service_id)}">Try again</button>`;
+      return false;
+    }).finally(() => { boxes(service).forEach(box => box.removeAttribute('aria-busy')); running.delete(service.service_id); });
+    running.set(service.service_id, work);
+    return work;
+  };
+  report.recommendations.forEach(service => service.risks.forEach(risk => { if (report.finding_explanations?.[risk.id]) draw(risk); }));
+  const list = $('[data-svc-list]');
+  if (!list) return () => {};
+  list.addEventListener('click', async event => {
+    const again = event.target.closest('[data-explain-again]');
+    if (again) { explain(report.recommendations.find(s => s.service_id === again.dataset.explainAgain)); return; }
+    const retry = event.target.closest('[data-explain-retry]');
+    if (retry) {
+      const riskId = retry.closest('[data-finding]').dataset.finding;
+      explain(report.recommendations.find(s => s.risks.some(r => r.id === riskId)), true);
+      return;
+    }
+    const review = event.target.closest('[data-review]');
+    if (!review) return;
+    const riskId = review.dataset.review;
+    review.disabled = true;
+    try {
+      const result = await api.put(`/api/admin/reports/${id}/reviews/${riskId}`, { reviewed: !report.finding_explanations[riskId].review });
+      report.finding_explanations[riskId] = result.explanation;
+      draw(find(riskId));
+      toast(result.explanation.review ? 'Marked as reviewed.' : 'Review withdrawn.');
+    } catch (error) {
+      toast(error.status === 428 ? 'Open the admin dashboard and confirm your password first, then try again.' : error.message, true);
+      review.disabled = false;
+    }
+  });
+  const all = $('[data-explain-all]');
+  if (all) {
+    all.hidden = !aiEnabled || !report.recommendations.some(waiting);
+    all.addEventListener('click', async () => {
+      all.disabled = true;
+      const todo = report.recommendations.filter(waiting);
+      for (const [index, service] of todo.entries()) {
+        all.textContent = `Writing ${index + 1} of ${todo.length}…`;
+        if (!all.isConnected || !await explain(service)) break;    // Stop at the first failure: a limit or a bad key affects the rest too.
+      }
+      all.disabled = false;
+      all.textContent = 'Write all AI explanations';
+      all.hidden = !report.recommendations.some(waiting);
+      if (!all.hidden && all.isConnected) toast('AI explanations stopped early. Open a service to see why.', true);
+    });
+  }
+  return svcId => { const service = report.recommendations[Number(document.getElementById(svcId)?.dataset.index)]; if (service) explain(service); };
+}
+
 /* Advisory report --------------------------------------------------------------- */
 async function renderReport(id) {
-  const { report, assessment_id: assessmentId } = await api.get(`/api/reports/${id}`);
+  const saved = await api.get(`/api/reports/${id}`);
+  const { report, assessment_id: assessmentId } = saved;
   const risks = report.recommendations.flatMap(s => s.risks);
   const count = status => risks.filter(r => r.status === status).length;
   const order = { gap: 0, unresolved: 1, planned: 2, not_applicable: 3 };
@@ -588,12 +694,14 @@ async function renderReport(id) {
         <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} ${service.risks.length === 1 ? 'task' : 'tasks'}${open(service) ? ` · ${open(service)} to fix first` : ''}${highGaps(service) ? ` · ${highGaps(service)} high-priority ${highGaps(service) === 1 ? 'gap' : 'gaps'}` : ''}</p></div>
         <button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show</span></button></div>
       <div class="svc-body" id="${svcId(service)}-body" hidden>
+      <p class="fx-status" data-explain-status="${esc(service.service_id)}" role="status" hidden></p>
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
         return `<details class="risk" id="${riskAnchor(service, risk)}"><summary><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
           <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc((PRIORITY[risk.severity] || [`${risk.severity} priority`])[0])}</span>${(count => count ? `<span class="badge badge-watch">${count} to watch</span>` : '')(watchFor(report.dataset_notes, service, risk).length)}</summary>
-          <div class="risk-body"><p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>
-          ${notesFor(service).filter(note => note.risk_id === risk.id).map(note => `<p><strong>${note.kind === 'finding' ? 'Watch for' : 'Also check'}:</strong> ${esc(note.excerpt)}</p>`).join('')}
+          <div class="risk-body">${report.finding_explanations?.[risk.id] ? `<div class="fx" data-finding="${esc(risk.id)}"></div>`
+            : `<p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>`}
+          ${report.finding_evidence?.[risk.id]?.length ? '' : notesFor(service).filter(note => note.risk_id === risk.id).map(note => `<p><strong>${note.kind === 'finding' ? 'Watch for' : 'Also check'}:</strong> ${esc(note.excerpt)}</p>`).join('')}
           <div class="links"><a href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">AWS documentation &nearr;</a>${risk.frameworks.map(f =>
             `<a href="${safeLink(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.framework)} ${esc(f.reference)} &nearr;</a>`).join('')}</div></div></details>`;
       }).join('')}
@@ -617,13 +725,13 @@ async function renderReport(id) {
       ${concerns.length ? `<details class="card clarify"><summary class="card-head"><span class="grow"><strong>${concerns.length} ${concerns.length === 1 ? 'thing' : 'things'} to clarify</strong><small>Requirements you left open or that contradict each other. Settle them when you can.</small></span><span class="clarify-open" aria-hidden="true">Show</span></summary>
         <ul class="plain-list card-body">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2></div><div class="svc-list" data-svc-list>` : ''}
+      ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2><button type="button" class="btn btn-sm" data-explain-all hidden>Write all AI explanations</button></div><div class="svc-list" data-svc-list>` : ''}
       ${services ? `${services}</div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
-      <p class="muted small">${esc(report.provider_notice)} ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
+      <p class="muted small"><span data-provider-notice>${esc(report.provider_notice)}</span> ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
-  initServiceBar();
+  initServiceBar(initExplanations(id, report, saved));
 }
 
 /* Step guide page: the advisory's steps on a page of their own. */
@@ -638,7 +746,7 @@ async function renderSteps(id) {
   initStepGuide(id);
 }
 
-function initServiceBar() {
+function initServiceBar(onOpen) {
   const setOpen = (id, open) => {
     const card = document.getElementById(id);
     if (!card) return;
@@ -646,6 +754,7 @@ function initServiceBar() {
     $(`#${id}-body`).hidden = !open;
     const button = $(`[data-svc-min="${id}"]`);
     if (button) { button.setAttribute('aria-expanded', String(open)); $('[data-label]', button).textContent = open ? 'Hide' : 'Show'; }
+    if (open) onOpen(id);
   };
   const isOpen = id => !document.getElementById(id)?.classList.contains('minimized');
   $$('[data-svc-min]').forEach(button => button.addEventListener('click', () => setOpen(button.dataset.svcMin, !isOpen(button.dataset.svcMin))));

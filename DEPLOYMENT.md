@@ -34,9 +34,12 @@ yourself, then paste a few values in.
    should see six tables: `users`, `sessions`, `folders`, `assessments`, `reports`, `datasets`.
    Each shows an RLS badge.
 
-This is the only SQL file to run. It never deletes anything and is safe to run again. (The app
+4. Do the same with `supabase/migrations/20261227000000_knowledge_index.sql`, which adds
+   `knowledge_sources` and `knowledge_passages` for the dataset search index.
+
+Both files never delete anything and are safe to run again. (The app
 also creates the same tables itself on first start, so if you skip this step it still works.
-Running it yourself lets you see exactly what is created.)
+Running them yourself lets you see exactly what is created.)
 
 ## 3. Get the database connection string
 
@@ -93,7 +96,7 @@ and SQLite files out of Git. Before pushing, check that `git status` does not li
    | `PUBLIC_ORIGIN` | Your site's exact address, such as `https://your-project.vercel.app` (no trailing slash, no path). If you do not know it yet, see the note below. |
    | `ADMIN_EMAIL` | The email you will log in with as admin on the live site. |
    | `ADMIN_PASSWORD` | A **new, strong** password, at least 12 characters. Do not reuse your local test password. |
-   | `AI_PROVIDER` | Optional: `claude` or `groq`. Leave it out for offline explanations. |
+   | `AI_PROVIDER` | Optional: `claude` or `groq`. Leave it out for offline explanations. When set, checklist questions and answers, findings and matching dataset passages are sent to that provider. |
    | `ANTHROPIC_API_KEY` or `GROQ_API_KEY` | Only if you set `AI_PROVIDER`. |
 
    Note on `PUBLIC_ORIGIN`: Vercel shows your production address (for example
@@ -111,7 +114,8 @@ error by design) and check:
 
 1. **Admin:** log in at `/login` with `ADMIN_EMAIL` and `ADMIN_PASSWORD`, open the settings
    (gear) menu → **Admin dashboard**, re-enter your password on the lock card, and confirm the dashboard opens.
-   If you copied the dataset, it appears under **Datasets**.
+   If you copied the dataset, it appears under **Datasets**. Click **Re-index all datasets** once so
+   new advisories can search it. Later uploads are indexed on their own.
 2. **Customer:** in a private window, sign up as a new customer, create a folder and an
    assessment, answer the steps and generate an advisory. Edit and delete something.
 3. **Access control:** as the customer, open `/admin`: you should see "You don't have access to this page".
@@ -134,6 +138,8 @@ To manage accounts against the live database from your computer, temporarily set
 | `prepared statement ... already exists` | You are on an old copy of the code. This version turns prepared statements off; redeploy from the latest commit. |
 | Admin login fails | If that email already had a customer account, `ADMIN_PASSWORD` must match its password; otherwise use another email or run `manage.py create-admin` against the live database. |
 | PDF datasets show no text | Redeploy from the latest commit, which adds the PDF library (`pypdf`) to `pyproject.toml`. |
+| "AI text was not used because…" on a finding | The AI's answer failed a grounding check, so the text comes from the rules and datasets. **Try again** asks once more. |
+| Findings show no dataset sources | In **Admin → Datasets**, check the dataset is Active and has passages under **Knowledge index**; use **Re-index** if not, then generate a new advisory. |
 | Uploads fail with "too large" | Dataset files are limited to 4 MB (Vercel caps request bodies at 4.5 MB). |
 
 The optional real-database test runs against a disposable PostgreSQL database only (never the

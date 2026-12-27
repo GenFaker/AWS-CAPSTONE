@@ -1,13 +1,11 @@
 """Production settings fail closed; AI keys stay on the server."""
 import json
 
-import httpx
 import pytest
 
 import app as app_module
-from conftest import ADMIN, CUSTOMER, log_in, make_client, sign_up
+from conftest import ADMIN, CUSTOMER, fake_ai, finished_report, log_in, make_client, sign_up
 from services.config import Settings, load_dotenv
-from services.llm_client import enrich_report
 from services.storage import PersistentWorkspace
 
 
@@ -81,15 +79,7 @@ def test_unknown_ai_provider_is_refused(monkeypatch):
 def test_server_side_ai_key_is_used_but_never_exposed(monkeypatch, tmp_path, status):
     monkeypatch.setenv("AI_PROVIDER", "claude")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "private-test-key")
-
-    async def injected(result, settings):
-        assert settings.api_key == "private-test-key"
-        explanations = {s.service_id: "Review the supplied access and encryption controls before deploying this AWS service." for s in result.recommendations}
-        payload = {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps({"explanations": explanations})}]}
-        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(status, json=payload))) as transport:
-            return await enrich_report(result, settings, transport)
-
-    monkeypatch.setattr(app_module, "enrich_report", injected)
+    fake_ai(monkeypatch, status=status)
     application = app_module.create_app(tmp_path / "data")
     application.state.accounts.create_user(ADMIN["email"], ADMIN["name"], ADMIN["password"], role="admin")
     with make_client(application) as admin:
@@ -98,19 +88,17 @@ def test_server_side_ai_key_is_used_but_never_exposed(monkeypatch, tmp_path, sta
         overview = admin.get("/api/admin/overview").json()
         assert overview["ai"]["provider"] == "claude" and "private-test-key" not in json.dumps(overview)
         check = admin.post("/api/admin/ai-test").json()
-        assert check["ok"] is (status == 200)
+        assert check["ok"] is (status == 200), check
+        assert "private-test-key" not in json.dumps(check)
     with make_client(application) as customer:
         sign_up(customer)
-        folder = customer.post("/api/folders", json={"name": "AI"}).json()
-        item = customer.post("/api/assessments", json={"title": "Test", "folder_id": folder["id"], "scope": {"mode": "full"}}).json()
-        answers = {q["id"]: "yes" for q in customer.get("/api/knowledge").json()["questions"]}
-        item = customer.put(f"/api/assessments/{item['id']}", json={"title": "Test", "answers": answers, "revision": item["revision"]}).json()
-        response = customer.post("/api/evaluate", json={"title": "Test", "answers": answers, "scope": item["scope"],
-                                                        "assessment_id": item["id"], "revision": item["revision"]})
-        assert response.status_code == 200
-        saved = customer.get(f"/api/reports/{response.json()['handle']}").json()["report"]
+        report = finished_report(customer, application)
+        assert report["report"]["provider_used"] == "mock"      # Nothing is sent until explanations are asked for.
+        response = customer.post(f"/api/reports/{report['handle']}/explain", json={"service_id": "s3"})
+        assert response.status_code == (200 if status == 200 else 502)
+        saved = customer.get(f"/api/reports/{report['handle']}").json()["report"]
         assert saved["provider_used"] == ("claude" if status == 200 else "mock")
-        assert "private-test-key" not in json.dumps(saved)
+        assert "private-test-key" not in json.dumps(saved) + response.text
 
 
 def test_missing_ai_key_falls_back_to_offline(monkeypatch, tmp_path):

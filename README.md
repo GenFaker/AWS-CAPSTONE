@@ -47,6 +47,34 @@ Folders created before accounts existed are given to the first admin, so no data
 | `/account` | Signed in | Update your name, email, and password |
 | `/admin` | Admins | Overview, plus add/edit/delete for users, folders, assessments, and advisories |
 
+## How findings are explained
+
+The rule engine decides every finding, status, priority and recommended action. The
+explanation layer only adds wording and sources, and cannot save a change to anything else.
+
+1. **Index.** An uploaded dataset is split into passages (CSV and JSON by record, PDF by page,
+   text by paragraph), embedded with a small model that runs on the server
+   (`data/embedding/`, no outside service), and stored in the same database. Each file is
+   fingerprinted, so it is only indexed again when its content or the indexing code changes.
+2. **Retrieve.** For each finding, the app searches with the service, the risk, the checklist
+   question and your stated needs. A passage about the same service that fits a different
+   finding better, or is not close enough, is left out.
+3. **Explain.** Every finding gets the same parts: why it matters, how your answers relate to it,
+   potential consequences, recommended action, and supporting knowledge with its source. Without
+   an AI key this text is assembled from the rules and the retrieved passages. With one, opening
+   a service asks the AI to write it, and the result is saved in the advisory.
+4. **Check.** AI text is dropped, and the assembled text kept, if it cites a source that was not
+   retrieved, contains a link, names an AWS service outside the finding, or misstates the
+   answer. These checks catch many mistakes, not all, so AI text stays labelled "not reviewed
+   by an expert" until an admin marks that finding as reviewed.
+
+Manage the index in **Admin → Datasets** (it runs after each upload, with **Re-index** for one
+or all), or with `python manage.py index-knowledge [--rebuild]`. Advisories already generated
+keep the sources they were made with.
+
+When `AI_PROVIDER` is set, the checklist questions and answers, findings and retrieved passages
+for a service are sent to that provider. Names, emails, titles and notes are not.
+
 ## Security
 
 - Passwords are hashed with scrypt. Sessions are random tokens in an HttpOnly,
@@ -71,7 +99,11 @@ models/                request validation
 services/accounts.py   users, password hashing, sessions
 services/storage.py    SQLite storage (postgres_storage.py for production)
 services/evaluator.py  the rule engine; data/knowledge_base.json is its rule matrix
-services/llm_client.py optional Claude or Groq explanations
+services/datasets.py   uploads and text extraction
+services/knowledge.py  passages, the search index and retrieval
+services/embeddings.py runs the embedding model in data/embedding/
+services/explain.py    explanations for each finding and their checks
+services/llm_client.py requests to Claude or Groq
 services/report.py     Markdown and text export
 static/pages/          one HTML file per page
 static/js/, static/css/ one script per page, one stylesheet

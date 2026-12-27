@@ -14,7 +14,7 @@ from pathlib import Path
 import sqlite3
 import sys
 import threading
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
 from pydantic import ValidationError
@@ -23,6 +23,8 @@ from models.domain import Answer, AssessmentResult, AssessmentScope
 from models.workspace import AssessmentCreate, AssessmentUpdate, FolderCreate
 
 SCHEMA_VERSION = 2
+# The only parts of a saved advisory that may be written after it is generated.
+EXPLANATION_FIELDS = {"finding_explanations", "provider_requested", "provider_used", "provider_notice"}
 RECOVERY_FOLDER_ID = str(uuid5(NAMESPACE_URL, "aegis:recovered-assessments"))
 
 
@@ -161,6 +163,15 @@ class PersistentWorkspace:
                         created_at TEXT NOT NULL,
                         data BLOB NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS knowledge_sources (
+                        source_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL,
+                        passages INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0,
+                        complete INTEGER NOT NULL DEFAULT 0, indexed_at TEXT NOT NULL);
+                    CREATE TABLE IF NOT EXISTS knowledge_passages (
+                        id TEXT PRIMARY KEY, source_id TEXT NOT NULL, ordinal INTEGER NOT NULL, fingerprint TEXT NOT NULL,
+                        locator TEXT NOT NULL, content TEXT NOT NULL, kind TEXT NOT NULL, url TEXT NOT NULL DEFAULT '',
+                        services TEXT NOT NULL DEFAULT '', embedding BLOB NOT NULL);
+                    CREATE INDEX IF NOT EXISTS idx_passage_source ON knowledge_passages(source_id);
                     PRAGMA user_version = 2;
                     COMMIT;
                 """)
@@ -495,6 +506,23 @@ class PersistentWorkspace:
         with self._transaction() as connection:
             row = connection.execute("SELECT result_json FROM reports WHERE id=?", (identifier,)).fetchone()
             return AssessmentResult.model_validate_json(row["result_json"]) if row else None
+
+    def update_report(self, report_id: str, change: Callable[[AssessmentResult], None]) -> AssessmentResult:
+        """Apply `change` to a saved advisory's explanations in one write transaction.
+
+        Only explanation fields may differ afterwards: rule results, answers and evidence stay as saved.
+        """
+        with self._transaction(write=True) as connection:
+            row = connection.execute("SELECT result_json FROM reports WHERE id=?", (_identifier(report_id),)).fetchone()
+            if row is None:
+                raise StorageNotFound("Report not found.")
+            result = AssessmentResult.model_validate_json(row["result_json"])
+            fixed = result.model_dump_json(exclude=EXPLANATION_FIELDS)
+            change(result)
+            if result.model_dump_json(exclude=EXPLANATION_FIELDS) != fixed:
+                raise StorageConflict("An explanation cannot change the assessment results.")
+            connection.execute("UPDATE reports SET result_json=? WHERE id=?", (result.model_dump_json(), _identifier(report_id)))
+        return result
 
     def delete_assessment(self, assessment_id: str, expected_revision: int) -> bool:
         """Delete a selected draft and its report history after the UI confirms it."""
