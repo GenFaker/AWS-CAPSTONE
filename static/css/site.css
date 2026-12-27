@@ -2529,3 +2529,19 @@ body details.card.clarify[open] .clarify-open.clarify-open::before { font-size: 
 body.home .how-body .tour-next { max-width: none; margin: 16px 0 0; }
 @media (max-width: 760px) { .how-body { padding: 14px 16px 18px; } }
 @media (min-width: 761px) and (max-width: 1100px) { .how-body .mock-advisory :is(.m-svcs, .m-tasks) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } }
+
+/* Finding details (advisory and step guide): room between and inside the parts, so each one reads on its own. */
+.fx { gap: 34px; }
+.fx section { gap: 12px; }
+.fx h4 { font-size: 16px; }
+.fx p { line-height: 1.8; }
+.fx .fx-limit { line-height: 1.6; }
+.fx-sources { gap: 6px; }
+.fx-evidence { gap: 26px; margin-top: 4px; }
+.fx-evidence li { grid-template-columns: minmax(36px, auto) minmax(0, 1fr); gap: 14px; }
+.fx-evidence li > .fx-tag { justify-self: start; }
+.fx-evidence li > div { gap: 7px; }
+.risk-slot .risk-body { gap: 22px; padding-top: 24px; padding-bottom: 32px; }
+.risk-slot .risk-body > .links { gap: 14px; margin-top: 12px; padding-top: 26px; }
+.risk-slot .risk-body > .links::before { margin-bottom: 4px; }
+@media (max-width: 760px) { .fx { gap: 30px; } .risk-slot .risk-body { padding-top: 20px; } }
