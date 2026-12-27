@@ -660,7 +660,7 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 @keyframes ping { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
 .station-label { font-size: 13px; font-weight: 600; }
 .station.current .station-label { color: #fff; }
-.here { font: 600 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.here { font: 600 12px/1.35 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
 
 /* Motion, spotlight and helpers */
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }

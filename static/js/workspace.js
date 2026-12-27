@@ -321,7 +321,6 @@ function renderReview() {
   const questions = scopeQuestions(assessment.scope);
   const tally = value => questions.filter(q => assessment.answers[q.id] === value).length;
   const complete = questions.every(q => assessment.answers[q.id]);
-  const covers = state.kb.services.filter(s => s.category === step.category.id && scopeServices(state.active.scope).includes(s.id)).map(s => s.name).join(', ') || step.category.subtitle;
   $('#step').innerHTML = `<header class="step-head">
       <span class="eyebrow">// step ${state.steps.length} of ${state.steps.length} · final</span>
       <h2>Review and generate</h2><p>Check your answers and add any notes. Generating the advisory finishes this assessment: the answers lock and the advisory is saved for good. For a separate change, start a new assessment.</p></header>
@@ -530,7 +529,7 @@ function initStepGuide(reportId, onOpen) {
     const more = event.target.closest('[data-sg-more]');   // The rest of the task stays plain text.
     if (more) readTask(dialog, more.closest('.sg-task'));
   });
-  $$('dialog', root).forEach(dialog => dialog.addEventListener('close', () => listTasks(dialog)));
+  $$('dialog', root).forEach(dialog => dialog.addEventListener('close', () => { if (!dialog.open && reading?.dialog === dialog) listTasks(dialog); }));   // The event arrives late; another pop-up may be open.
   // A service's pop-up shows its list of tasks, or one task in full.
   let reading = null;
   const listTasks = dialog => {
@@ -549,7 +548,7 @@ function initStepGuide(reportId, onOpen) {
     const scroll = $('[data-risk-slot]', dialog).scrollTop;
     const putBack = showFinding(dialog, { place: holder.dataset.place, title: $('.sg-task-name', task).textContent,
       badges: [$('.sg-pri', task)], body: $('.risk-body', holder), status: $$('.fx-status', root)[index] });
-    reading = { task, scroll, putBack };
+    reading = { dialog, task, scroll, putBack };
     $('.sg-tasks', dialog).hidden = true;
     $('[data-sg-back]', dialog).hidden = false;
     $('[data-sg-back]', dialog).focus();
@@ -820,14 +819,16 @@ function initFindingDialog() {
   const dialog = $('[data-risk-dialog]');
   if (!dialog) return;
   let putBack = null;
-  dialog.addEventListener('close', () => putBack());
+  const restore = () => { putBack?.(); putBack = null; };
+  dialog.addEventListener('close', () => { if (!dialog.open) restore(); });   // The event arrives late; the next finding may be open already.
   dialog.addEventListener('click', event => {
-    if (event.target === dialog || event.target.closest('[data-risk-close]')) dialog.close();
+    if (event.target === dialog || event.target.closest('[data-risk-close]')) { dialog.close(); restore(); }
   });
   $$('details.risk > summary').forEach(summary => summary.addEventListener('click', event => {
     event.preventDefault();
     const item = summary.parentElement;
     const card = item.closest('.service');
+    restore();
     putBack = showFinding(dialog, { place: `${$('h2', card).textContent} · ${$('.risk-dim', summary).textContent}`, title: $('strong', summary).textContent,
       badges: $$('.badge', summary), body: $('.risk-body', item), status: $('.fx-status', card) });
     summary.focus({ preventScroll: true });   // Closing returns the keyboard to this row.
