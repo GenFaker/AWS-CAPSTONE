@@ -227,7 +227,7 @@ async function renderEditor(id) {
   const folder = state.folders.find(f => f.id === assessment.folder_id);
   const total = scopeQuestions(assessment.scope).length;
   view().innerHTML = assessmentRoute(1, { folderId: assessment.folder_id }) + `<div class="editor-head">
-      <a href="#/f/${esc(assessment.folder_id)}">&larr; ${esc(folder?.name || 'Assessments')}</a>
+      <a class="btn btn-sm back-link" href="#/f/${esc(assessment.folder_id)}">&larr; ${esc(folder?.name || 'Assessments')}</a>
       <div class="spread"><div class="grow"><label class="sr-only" for="title">Assessment name</label><input id="title" class="title-input" type="text" maxlength="100" value="${esc(assessment.title)}"></div>
         <div class="row wrap"><span id="save-state" class="save-state">All changes saved</span>
         <label class="sr-only" for="plan-status">Status</label><select id="plan-status" class="btn-sm">${Object.entries(PLAN_STATUS).map(([value, label]) =>
@@ -376,7 +376,7 @@ function renderFinished(assessment) {
   const questions = scopeQuestions(assessment.scope);
   const label = Object.fromEntries(ANSWERS);
   view().innerHTML = assessmentRoute(3, { folderId: assessment.folder_id, reportId: report.id }, 'Finished') + `<div class="editor-head">
-      <a href="#/f/${esc(assessment.folder_id)}">&larr; ${esc(folder?.name || 'Assessments')}</a>
+      <a class="btn btn-sm back-link" href="#/f/${esc(assessment.folder_id)}">&larr; ${esc(folder?.name || 'Assessments')}</a>
       <div class="spread"><div class="row wrap"><h1>${esc(assessment.title)}</h1><span class="badge badge-green">Finished</span></div>
         <button class="btn btn-sm btn-danger" id="delete-assessment" type="button">Delete</button></div>
       <p class="muted small">${esc(scopeLabel(assessment.scope))} · ${questions.length} questions · Created ${esc(formatDate(assessment.created_at))}</p>
@@ -761,7 +761,7 @@ async function renderReport(id) {
       </div>
     </section>`).join('');
 
-  view().innerHTML = assessmentRoute(3, { assessmentId }, 'Your advisory') + `<a href="#/a/${esc(assessmentId)}">&larr; Back to assessment</a>
+  view().innerHTML = assessmentRoute(3, { assessmentId }, 'Your advisory') + `<a class="btn btn-sm back-link" href="#/a/${esc(assessmentId)}">&larr; Back to assessment</a>
     <div class="page-head"><div><h1>${esc(report.title)}</h1><p>Advisory from ${esc(formatDate(report.created_at, true))} · ${esc(scopeLabel(report.scope))}</p></div>
       <div class="row"><button class="btn" type="button" data-export="md">Export Markdown</button><button class="btn" type="button" data-export="txt">Export text</button></div></div>
     <p>${esc(report.summary)}</p>
@@ -778,7 +778,6 @@ async function renderReport(id) {
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
       ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2><button type="button" class="btn btn-sm" data-explain-all hidden>Write all AI explanations</button></div><div class="svc-list" data-findings>` : ''}
       ${services ? `${services}<dialog class="risk-dialog" data-risk-dialog aria-label="Finding">${dialogHead()}<div class="risk-slot" data-risk-slot></div></dialog></div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
-      <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small"><span data-provider-notice>${esc(report.provider_notice)}</span> ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
@@ -792,7 +791,7 @@ async function renderSteps(id) {
   const { report, assessment_id: assessmentId } = saved;
   const stages = planStages(report);
   const tasks = stages.reduce((sum, stage) => sum + stage.tasks.length, 0);
-  view().innerHTML = assessmentRoute(3, { assessmentId, reportId: id }, 'Step guide') + `<a href="#/r/${esc(id)}">&larr; Back to the advisory</a>
+  view().innerHTML = assessmentRoute(3, { assessmentId, reportId: id }, 'Step guide') + `<a class="btn btn-sm back-link" href="#/r/${esc(id)}">&larr; Back to the advisory</a>
     <div class="page-head"><div><h1>What to do next</h1><p>${esc(report.title)} · ${stages.length} ${stages.length === 1 ? 'step' : 'steps'}, ${tasks} ${tasks === 1 ? 'task' : 'tasks'}</p></div>
       <a class="btn" href="#/r/${esc(id)}">View the full advisory</a></div>
     ${stages.length ? stepGuide(report, id) : `<div class="card empty"><h3>Nothing to follow up</h3><p>Your stated plan has no gaps, open questions or planned controls to check.</p><a class="btn" href="#/r/${esc(id)}">Back to the advisory</a></div>`}`;
