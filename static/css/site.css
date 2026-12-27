@@ -1673,7 +1673,7 @@ textarea:focus, select:focus {
 @keyframes rainbow-glow { 50% { opacity: .24; } }
 
 /* ---------- Log in and sign-up: dusk stage with a glass card ---------- */
-.auth-page .ascii-bg { background: linear-gradient(180deg, #4f6a78 0%, #7f9aa3 38%, #b9a58a 62%, #b3966e 80%, #a9814f 100%); filter: saturate(.78) contrast(.94); }
+.auth-page .ascii-bg { background: linear-gradient(180deg, #7390a0 0%, #55717f 38%, #304a5b 72%, #1a2e3e 100%); filter: saturate(.78) contrast(.94); }
 .auth-page .footer { display: none; }
 .auth-page main.auth { min-height: calc(100vh - var(--gap) * 2); display: grid; place-items: center; padding: 32px 16px; }
 .auth-page .narrow { width: min(384px, calc(100vw - var(--rail) - 48px)); max-width: none; padding: 29px 40px 14px; border-radius: 20px; text-align: center;
@@ -2117,8 +2117,8 @@ body dialog, body .menu-panel { background: linear-gradient(180deg, rgba(70, 84,
 /* Auth card: warmer dark glass like the reference sign-up card */
 body.auth-page .narrow { background: linear-gradient(180deg, rgba(40, 38, 36, .72), rgba(22, 21, 20, .78)); border: 1px solid rgba(255, 255, 255, .1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 30px 80px -20px rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%); }
 body.auth-page input:not([type="checkbox"]) { background-color: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .28); }
-/* Content pages: the log in page's dusk scene in deeper tones, so light text on the open sky stays readable */
-body:not(.auth-page) .ascii-bg { background: linear-gradient(180deg, #3a505b 0%, #4f6670 36%, #6c6455 58%, #75644c 78%, #7a6144 100%); }
+/* Content pages: the log in page's blue sky in deeper tones, so light text on it stays readable */
+body:not(.auth-page) .ascii-bg { background: linear-gradient(180deg, #4f6875 0%, #3d5563 38%, #263b4a 72%, #162735 100%); }
 /* The step-guide teaser keeps its rainbow edge over a glass fill */
 body .guide-card, body .home .tour-next { border: 1.5px solid transparent; background: linear-gradient(180deg, rgba(34, 44, 46, .88), rgba(18, 24, 26, .9)) padding-box, var(--rainbow) border-box; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
 body .guide-card, body .home .tour-next { background: linear-gradient(#262b2d, #262b2d) padding-box, var(--rainbow) border-box; }
@@ -2126,7 +2126,7 @@ body .guide-card, body .home .tour-next { background: linear-gradient(#262b2d, #
 .hero, .hero-v2 { position: relative; z-index: 1; }
 body .hero .btn-white, body .hero .btn-primary, body .hero-v2 .btn-white { background: #fff; border-color: #fff; color: #0b0b0b; -webkit-backdrop-filter: none; backdrop-filter: none; }
 body .hero .btn-white:hover, body .hero-v2 .btn-white:hover { background: #fff; color: #0b0b0b; box-shadow: 0 8px 24px rgba(255, 255, 255, .16); }
-body.auth-page .narrow { background: linear-gradient(180deg, rgba(30, 36, 38, .8), rgba(32, 29, 26, .88)); }
+body.auth-page .narrow { background: linear-gradient(180deg, rgba(30, 36, 38, .8), rgba(24, 28, 30, .88)); }
 
 /* "Things to clarify" toggle: show only one label at a time, same pill as the service Show/Hide */
 body details.card.clarify .clarify-open { width: 76px; justify-content: center; gap: 0; }
@@ -2234,8 +2234,8 @@ body .how-v2 .tour .mock-folder, body .how-v2 .tour .mock-ask, body .how-v2 .tou
 
 /* ===== Smoky see-through glass across the app pages (matches the log in card) ===== */
 :root {
-  --glass: linear-gradient(180deg, rgba(30, 36, 38, .78), rgba(32, 29, 26, .84));
-  --glass-open: linear-gradient(180deg, rgba(30, 36, 38, .86), rgba(32, 29, 26, .9));
+  --glass: linear-gradient(180deg, rgba(30, 36, 38, .78), rgba(24, 28, 30, .84));
+  --glass-open: linear-gradient(180deg, rgba(30, 36, 38, .86), rgba(24, 28, 30, .9));
   --glass-line: rgba(255, 255, 255, .17);
   --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 60px -30px rgba(0, 0, 0, .6);
   --glass-blur: blur(18px) saturate(140%);
@@ -2244,7 +2244,7 @@ body .card-head, body .sg-progress, body .sg-service h3, body .card > header { b
 body table thead th, body .table thead th, body thead tr { background: rgba(0, 0, 0, .16); }
 body .folder-list a[aria-current="true"] { background: rgba(255, 255, 255, .07); }
 body .guide-card { background: linear-gradient(#262b2d, #262b2d) padding-box, var(--rainbow) border-box; }
-body dialog, body .menu-panel { background: linear-gradient(180deg, rgba(38, 45, 47, .96), rgba(38, 35, 32, .97)); }
+body dialog, body .menu-panel { background: linear-gradient(180deg, rgba(38, 45, 47, .96), rgba(30, 35, 37, .97)); }
 
 /* Route (1-4 steps): no box, just the circles and the line */
 body .route { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-left: 0; padding-right: 0; }
@@ -2404,7 +2404,7 @@ body .tour-burst-mark { width: 76px; height: 49px; }
   body .svc-list > .card.service > .card-head { position: relative; }
   body .svc-list > .card.service > .card-head > .svc-min { position: absolute; top: 14px; right: 14px; margin: 0; }
   body .svc-list > .card.service > .card-head > .grow { flex: 1 1 100%; min-width: 0; }
-  body .svc-list > .card.service > .card-head > .grow > .row.wrap { padding-right: 84px; }
+  body .svc-list > .card.service > .card-head > .grow > :is(.row.wrap, .svc-summary) { padding-right: 88px; }
 }
 
 /* ===== Finding explanations: each finding explains itself, with its sources ===== */
