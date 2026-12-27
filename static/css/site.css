@@ -7,7 +7,7 @@
   --ink-3: #1b232c;
   --ink-line: #1b232c;
   --ink-text: #dbe4ea;
-  --ink-muted: #c6cfd8;
+  --ink-muted: #d6d5cd;
   --bg: #07090c;
   --surface: #0c1015;
   --sunken: #090c10;
@@ -241,7 +241,7 @@ body::before {
 .console-bar i:first-child { background: var(--accent); }
 .console-bar span { margin-left: 8px; font: 500 12px var(--mono); color: var(--ink-muted); }
 .console pre { margin: 0; padding: 20px 22px 24px; font: 13px/1.75 var(--mono); color: var(--ink-text); overflow-x: auto; }
-.c-dim { color: #adb8c3; }
+.c-dim { color: #bdc3c1; }
 .c-red { color: #ff7a7a; }
 .c-amb { color: #ffb648; }
 .c-grn { color: var(--teal); }
@@ -628,7 +628,7 @@ details.answers:not([open]) > summary { border-bottom: 0; }
 .tour.console .mock-folder:first-child, .tour.console .mock-folder:first-child .mock-tab { border-color: rgba(255,153,0, .55); }
 .tour.console .tour-track { background: transparent; border-top-color: var(--ink-3); }
 .tour.console .tour-track button { border-right-color: var(--ink-3); }
-.tour.console .tour-num::before { content: "$ "; color: #adb8c3; }
+.tour.console .tour-num::before { content: "$ "; color: #bdc3c1; }
 .tour.console .tour-track small { color: var(--ink-muted); }
 
 /* Closing call to action: a flat console panel, no gradient */
@@ -838,7 +838,7 @@ a { color: var(--link); }
 /* Command bar: full width, flush to the top */
 body { padding-top: 88px; }
 body.home, body.auth-page { padding-top: 0; }
-.topbar { top: 0; left: 0; width: 100%; transform: none; border-radius: 0; border: 0; border-bottom: 1px solid var(--border); background: rgba(7, 9, 12, .92); box-shadow: none; }
+.topbar { top: 0; left: 0; width: 100%; transform: none; border-radius: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--shell); box-shadow: none; }
 .topbar::before { left: 0; right: 0; opacity: .5; background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--teal) 70%, transparent); }
 .topbar.scrolled { top: 0; background: rgba(7, 9, 12, .97); box-shadow: 0 10px 30px -20px #000; }
 .topbar.tucked { transform: translateY(-100%); }
