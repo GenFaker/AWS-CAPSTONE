@@ -2504,3 +2504,15 @@ body :is(.sg-more, .svc-min, .sg-done-toggle):focus-visible { outline: 2px solid
   body .btn.btn-sm, body .editor-head select, body .svc-list > .card.service > .card-head > .svc-min, body details.card.clarify .clarify-open,
   body .sg-task-actions .sg-more, body .sg-task-actions .sg-done-toggle { height: 38px; }
 }
+
+/* Button text: one size and weight, centred. A 20px line keeps the letters on whole pixels (a 13px line put them on a
+   half pixel, so they sat high), and no blur layer, so white, dark and red buttons are all drawn the same way. */
+body .btn.btn, body .btn.btn-sm.btn, body .btn.btn:not(.btn-sm):not(.btn-block), body .home .tour-next .btn.btn, body .editor-head select,
+body .svc-list > .card.service > .card-head > .svc-min.svc-min, body details.card.clarify .clarify-open.clarify-open,
+body .sg-task-actions .sg-more.sg-more, body .sg-task-actions .sg-done-toggle.sg-done-toggle {
+  align-items: center; justify-content: center; padding-top: 0; padding-bottom: 0;
+  font-size: 13px; font-weight: 600; line-height: 20px; letter-spacing: 0; text-align: center;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body details.card.clarify[open] .clarify-open.clarify-open { font-size: 0; }
+body details.card.clarify[open] .clarify-open.clarify-open::before { font-size: 13px; line-height: 20px; letter-spacing: 0; }
