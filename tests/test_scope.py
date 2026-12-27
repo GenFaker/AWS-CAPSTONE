@@ -139,7 +139,44 @@ def test_single_na_control_is_not_waived(kb):
     assert any('not waived' in value for value in result.unresolved)
 
 
+def test_chosen_services_ask_only_about_those_services(kb):
+    scope = AssessmentScope(mode='services', service_ids=['dynamodb', 's3'])
+    questions = kb.scope_questions(scope)
+    assert {q.id for q in questions if q.kind == 'requirement'} == {'storage_files', 'storage_static', 'storage_uploads', 'database_keyvalue'}
+    assert len([q for q in questions if q.kind == 'control']) == 10
+    result = RuleEvaluator(kb).evaluate('S3 and DynamoDB', scoped_answers(kb, scope, storage_static='yes'), scope)
+    assert ids(result) == {'s3', 'dynamodb'}
+    assert result.scope.service_ids == ['s3', 'dynamodb']
+    assert {r.service_id: r.conditional for r in result.recommendations} == {'s3': False, 'dynamodb': True}
+    assert result.assessed_categories == ['storage', 'database']
+    assert result.summary.startswith('Review of Amazon S3, Amazon DynamoDB: ')
+    assert any('not assessed: Amazon RDS' in value for value in result.limitations)
+
+
+def test_each_chosen_service_gets_the_same_risks_as_its_own_single_review(kb):
+    everything = AssessmentScope(mode='services', service_ids=list(kb.services))
+    values = {q.id: Answer.YES if q.kind == 'requirement' else Answer.NO for q in kb.scope_questions(everything)}
+    values['security_access'] = Answer.YES
+    combined = {r.service_id: r for r in RuleEvaluator(kb).evaluate('All', values, everything).recommendations}
+    assert set(combined) == set(kb.services)
+    for service_id in kb.services:
+        single = AssessmentScope(mode='single', service_id=service_id)
+        own = {q.id: values[q.id] for q in kb.scope_questions(single)}
+        assert RuleEvaluator(kb).evaluate('One', own, single).recommendations[0].risks == combined[service_id].risks
+
+
+def test_scopes_saved_before_service_lists_serialize_unchanged():
+    assert AssessmentScope(mode='single', service_id='s3').model_dump(mode='json') == {'mode': 'single', 'categories': [], 'service_id': 's3'}
+    assert 'service_ids' not in AssessmentScope().model_dump_json()
+    assert AssessmentScope(mode='services', service_ids=['s3', 'rds']).model_dump()['service_ids'] == ['s3', 'rds']
+
+
 @pytest.mark.parametrize('data,match', [
+    ({'mode': 'services', 'service_ids': ['s3']}, 'at least two'),
+    ({'mode': 'services', 'service_ids': ['s3', 's3']}, 'unique'),
+    ({'mode': 'services', 'service_ids': ['s3', 'unknown']}, 'unknown services'),
+    ({'mode': 'services', 'service_ids': ['s3', 'rds'], 'categories': ['storage']}, 'no categories'),
+    ({'mode': 'full', 'service_ids': ['s3', 'rds']}, 'several services'),
     ({'mode': 'full', 'categories': ['storage']}, 'Full assessment'),
     ({'mode': 'full', 'service_id': 's3'}, 'Full assessment'),
     ({'mode': 'partial'}, 'requires categories'),

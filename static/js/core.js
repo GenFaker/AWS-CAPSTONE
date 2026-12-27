@@ -241,7 +241,8 @@ async function initHeader() {
 }
 
 /* A modal form built from field definitions. Resolves with the values, or null if cancelled.
-   Field: { name, label, type: text|email|password|select|textarea|checks, value, options, required, hint, show(values) } */
+   Field: { name, label, type: text|email|password|select|textarea|checks, value, options, required, hint, show(values) }
+   A checks option is [value, label], or { group, options } to put a heading over related options. */
 function formDialog({ title, fields, submit = 'Save', danger = false, onSubmit }) {
   return new Promise(resolve => {
     const dialog = document.createElement('dialog');
@@ -255,8 +256,12 @@ function formDialog({ title, fields, submit = 'Save', danger = false, onSubmit }
       if (field.type === 'textarea') return `<textarea id="${id}" name="${field.name}" maxlength="${field.max || 20000}">${esc(field.value)}</textarea>`;
       if (field.type === 'checks') {
         const chosen = new Set(field.value || []);
-        return `<div class="checks">${field.options.map(([value, label]) =>
-          `<label><input type="checkbox" name="${field.name}" value="${esc(value)}"${chosen.has(value) ? ' checked' : ''}>${esc(label)}</label>`).join('')}</div>`;
+        const boxes = options => options.map(([value, label]) =>
+          `<label><input type="checkbox" name="${field.name}" value="${esc(value)}"${chosen.has(value) ? ' checked' : ''}>${esc(label)}</label>`).join('');
+        return field.options[0]?.group
+          ? `<div class="check-groups">${field.options.map(({ group, options }) =>
+            `<div class="checks" role="group" aria-label="${esc(group)}"><span class="check-group">${esc(group)}</span>${boxes(options)}</div>`).join('')}</div>`
+          : `<div class="checks">${boxes(field.options)}</div>`;
       }
       const type = field.type || 'text';
       const auto = field.autocomplete || (type === 'password' ? 'new-password' : 'off');
@@ -276,7 +281,7 @@ function formDialog({ title, fields, submit = 'Save', danger = false, onSubmit }
       : form.elements[field.name].value]));
     const refresh = () => { const current = values(); fields.forEach(field => { if (field.show) $(`[data-field="${field.name}"]`, form).hidden = !field.show(current); }); };
     const close = result => { dialog.close(); dialog.remove(); resolve(result); };
-    form.addEventListener('change', refresh);
+    form.addEventListener('change', () => { $('[data-error]', form).hidden = true; refresh(); });
     $('[data-cancel]', form).addEventListener('click', () => close(null));
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(null); });
     form.addEventListener('submit', async event => {
@@ -284,18 +289,32 @@ function formDialog({ title, fields, submit = 'Save', danger = false, onSubmit }
       const current = values();
       const missing = fields.find(field => field.required && !(field.show && !field.show(current)) && !String(current[field.name]).trim());
       const error = $('[data-error]', form);
-      if (missing) { error.textContent = `${missing.label} is required.`; error.hidden = false; return; }
+      const fail = message => { error.textContent = message; error.hidden = false; error.scrollIntoView({ block: 'center' }); };
+      if (missing) { fail(`${missing.label} is required.`); return; }
       if (!onSubmit) { close(current); return; }
       const button = $('button[type=submit]', form);
       button.disabled = true;
       try { close(await onSubmit(current)); }
-      catch (err) { error.textContent = err.message; error.hidden = false; button.disabled = false; }
+      catch (err) { fail(err.message); button.disabled = false; }
     });
     refresh();
     dialog.showModal();
     form.querySelector('input:not([type=checkbox]), select, textarea')?.focus();
   });
 }
+
+/* Assessment coverage: the whole website, or the AWS services the user ticks. Shared by the workspace and the admin page. */
+const coverageFields = (kb, label) => [
+  { name: 'mode', label, type: 'select', value: 'full', options: [['full', `The whole website (all ${kb.services.length} AWS services)`], ['services', 'Only the AWS services I choose']] },
+  { name: 'service_ids', label: 'AWS services', type: 'checks', hint: 'Pick one or more. You only answer questions about these.', show: v => v.mode === 'services',
+    options: kb.categories.map(c => ({ group: c.name, options: kb.services.filter(s => s.category === c.id).map(s => [s.id, s.name]) })).filter(g => g.options.length) },
+];
+function coverageScope({ mode, service_ids: chosen }) {
+  if (mode === 'full') return { mode: 'full' };
+  if (!chosen.length) throw new Error('Choose at least one AWS service.');
+  return chosen.length === 1 ? { mode: 'single', service_id: chosen[0] } : { mode: 'services', service_ids: chosen };
+}
+const scopeServices = scope => (scope.mode === 'single' ? [scope.service_id] : scope.service_ids || []);
 
 function confirmDialog(title, message, action = 'Delete', tone = 'btn-danger') {
   return new Promise(resolve => {

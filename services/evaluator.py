@@ -90,6 +90,8 @@ class KnowledgeBase:
         """Validate coverage against this knowledge base and normalize category order."""
         scope = (scope or AssessmentScope()).model_copy(deep=True)
         covered = [category["id"] for category in self.categories]
+        if scope.service_ids and scope.mode != "services":
+            raise ValueError("Only a chosen-services assessment can list several services.")
         if scope.mode == "full":
             if scope.categories or scope.service_id is not None:
                 raise ValueError("Full assessment cannot specify categories or a single service.")
@@ -104,9 +106,22 @@ class KnowledgeBase:
         elif scope.mode == "single":
             if scope.categories or scope.service_id not in self.services:
                 raise ValueError("Single-service assessment requires a covered service and no categories.")
+        elif scope.mode == "services":
+            if scope.categories or scope.service_id is not None or len(scope.service_ids) < 2:
+                raise ValueError("Chosen-services assessment requires at least two services and no categories.")
+            if len(set(scope.service_ids)) != len(scope.service_ids):
+                raise ValueError("Assessment services must be unique.")
+            if set(scope.service_ids) - set(self.services):
+                raise ValueError("Assessment contains unknown services.")
+            scope.service_ids = [service_id for service_id in self.services if service_id in scope.service_ids]
         else:
             raise ValueError("Unknown assessment mode.")
         return scope
+
+    @staticmethod
+    def scope_targets(scope: AssessmentScope) -> list[str]:
+        """Return the services the user named, or nothing when coverage is by category."""
+        return [scope.service_id] if scope.mode == "single" else list(scope.service_ids)
 
     def scope_categories(self, scope: AssessmentScope | None = None) -> list[str]:
         """Return the ordered categories included in an explicitly validated scope."""
@@ -115,14 +130,16 @@ class KnowledgeBase:
             return [category["id"] for category in self.categories]
         if scope.mode == "partial":
             return list(scope.categories)
-        return [self.services[scope.service_id]["category"]]
+        chosen = {self.services[service_id]["category"] for service_id in self.scope_targets(scope)}
+        return [category["id"] for category in self.categories if category["id"] in chosen]
 
     def scope_questions(self, scope: AssessmentScope | None = None) -> list[Question]:
         """Return only questions the user must answer for this assessment scope."""
         scope = self.normalize_scope(scope)
         categories = self.scope_categories(scope)
-        if scope.mode == "single":
-            requirement_ids = set(self.services[scope.service_id].get("any_yes", []))
+        targets = self.scope_targets(scope)
+        if targets:
+            requirement_ids = {trigger for service_id in targets for trigger in self.services[service_id].get("any_yes", [])}
             return [question for question in self.questions
                     if question.id in requirement_ids or
                     (question.category in categories and question.kind == "control")]
@@ -167,10 +184,10 @@ class RuleEvaluator:
         assessed_categories = self.knowledge_base.scope_categories(scope)
         excluded_categories = [category["id"] for category in self.knowledge_base.categories
                                if category["id"] not in assessed_categories]
-        allowed_services = {
+        targets = self.knowledge_base.scope_targets(scope)
+        allowed_services = set(targets) or {
             service_id for service_id, service in self.knowledge_base.services.items()
-            if (scope.mode == "single" and service_id == scope.service_id)
-            or (scope.mode != "single" and service["category"] in assessed_categories)
+            if service["category"] in assessed_categories
         }
         clean_title = title.strip()
         if not clean_title or len(clean_title) > 100:
@@ -194,18 +211,18 @@ class RuleEvaluator:
             elif uncertain:
                 selections[service_id] = (True, "Conditional candidate: " + service["reason"] + " Confirm the unresolved requirement before choosing this service.")
 
-        # A single-service review is explicitly requested by the user. Retain the
+        # A review of named services is explicitly requested by the user. Retain each
         # target even when applicability is unresolved, without treating it as a
         # recommendation that the deployment requires it.
-        if scope.mode == "single":
-            service_id = scope.service_id
+        review = "single-service review" if scope.mode == "single" else "service review"
+        for service_id in targets:
             service = self.knowledge_base.services[service_id]
             if service_id not in selections:
-                selections[service_id] = (True, "User-requested single-service review: the stated requirements do not establish that " + service["name"] + " is required. Confirm applicability before adopting it; the controls below are reviewed only for this chosen target.")
+                selections[service_id] = (True, "User-requested " + review + ": the stated requirements do not establish that " + service["name"] + " is required. Confirm applicability before adopting it; the controls below are reviewed only for this chosen target.")
                 unresolved.append(service["name"] + ": applicability has not been established by a positive requirement. The target was selected for review, not automatically recommended.")
             else:
                 conditional, reason = selections[service_id]
-                selections[service_id] = (conditional, "User-requested single-service review. " + reason)
+                selections[service_id] = (conditional, "User-requested " + review + ". " + reason)
 
         # Security groups apply to VPC interfaces, EC2, RDS, or an explicitly
         # requested VPC ingress boundary; Lambda alone does not imply a VPC.
@@ -215,7 +232,7 @@ class RuleEvaluator:
             if "security_groups" not in selections or not conditional:
                 selections["security_groups"] = (conditional, "Security Groups provide the stateful network access boundary for the selected EC2 or RDS resources.")
 
-        if scope.mode != "single" and normalized.get("security_private_ingress") == Answer.YES and not any(s in selections for s in ("ec2", "rds", "lambda")):
+        if not targets and normalized.get("security_private_ingress") == Answer.YES and not any(s in selections for s in ("ec2", "rds", "lambda")):
             if not {"compute", "database"}.issubset(assessed_categories):
                 unresolved.append("Security Groups: the VPC-attached workload is outside the selected coverage. Review compute/database applicability in a full assessment; skipped requirements have not been answered.")
             else:
@@ -282,11 +299,18 @@ class RuleEvaluator:
         if scope.mode != "full":
             excluded_names = [category["name"] for category in self.knowledge_base.categories
                               if category["id"] in excluded_categories]
-            target = self.knowledge_base.services[scope.service_id]["name"] if scope.mode == "single" else ", ".join(assessed_categories)
-            limitations.insert(0, "Assessment coverage: " + scope.mode + " review of " + target + ". Excluded categories: " + ", ".join(excluded_names) + ". Skipped requirements and controls were not assessed, were not answered No or Not applicable, and do not establish security.")
+            names = [self.knowledge_base.services[service_id]["name"] for service_id in targets]
+            target = ", ".join(names or assessed_categories)
+            kind = "chosen services" if scope.mode == "services" else scope.mode
+            limitations.insert(0, "Assessment coverage: " + kind + " review of " + target + ". Excluded categories: " + (", ".join(excluded_names) or "None") + ". Skipped requirements and controls were not assessed, were not answered No or Not applicable, and do not establish security.")
             limitations.insert(1, "Dependencies and interactions outside the selected scope, including identity/permissions, network access, certificates, and other workloads, require a separate or full assessment. Their absence from this report is not a waiver.")
             if scope.mode == "single":
-                summary = "Single-service review of " + self.knowledge_base.services[scope.service_id]["name"] + ": " + summary
+                summary = "Single-service review of " + target + ": " + summary
+            elif scope.mode == "services":
+                skipped = [service["name"] for service_id, service in self.knowledge_base.services.items() if service_id not in targets]
+                if skipped:
+                    limitations.insert(1, "Services not chosen for this review and not assessed: " + ", ".join(skipped) + ".")
+                summary = "Review of " + target + ": " + summary
             else:
                 summary = "Partial category assessment: " + summary
         return AssessmentResult(id=identifier, title=clean_title, knowledge_base_version=self.knowledge_base.version, recommendations=recommendations, unresolved=unresolved, contradictions=contradictions, limitations=limitations, answers=normalized, summary=summary, review_status=self.knowledge_base.review_status, scope=scope, assessed_categories=assessed_categories, excluded_categories=excluded_categories)

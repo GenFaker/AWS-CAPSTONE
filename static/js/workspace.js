@@ -19,8 +19,8 @@ function scopeQuestions(scope) {
   const { questions, services } = state.kb;
   if (scope.mode === 'full') return questions;
   if (scope.mode === 'partial') return questions.filter(q => scope.categories.includes(q.category));
-  const service = services.find(item => item.id === scope.service_id);
-  return service ? questions.filter(q => service.requirement_ids.includes(q.id) || (q.category === service.category && q.kind === 'control')) : [];
+  const chosen = services.filter(item => scopeServices(scope).includes(item.id));
+  return questions.filter(q => chosen.some(service => service.requirement_ids.includes(q.id) || (q.category === service.category && q.kind === 'control')));
 }
 function scopeCategories(scope) {
   const ids = new Set(scopeQuestions(scope).map(q => q.category));
@@ -29,6 +29,7 @@ function scopeCategories(scope) {
 function scopeLabel(scope) {
   if (scope.mode === 'full') return 'Full assessment';
   if (scope.mode === 'single') return state.kb.services.find(s => s.id === scope.service_id)?.name || 'Single service';
+  if (scope.mode === 'services') return state.kb.services.filter(s => scope.service_ids.includes(s.id)).map(s => s.name).join(', ');
   return 'Partial: ' + scopeCategories(scope).map(c => c.name).join(', ');
 }
 function progressOf(assessment) {
@@ -183,15 +184,9 @@ async function newAssessment(folderId) {
     fields: [
       { name: 'title', label: 'Name', required: true, max: 100, hint: 'For example, "Customer portal launch".' },
       { name: 'folder_id', label: 'Folder', type: 'select', value: folderId, options: state.folders.map(f => [f.id, f.name]) },
-      { name: 'mode', label: 'What should it cover?', type: 'select', value: 'full', options: [['full', 'The whole website (all five categories)'], ['partial', 'Selected service categories'], ['single', 'One AWS service']] },
-      { name: 'categories', label: 'Categories', type: 'checks', options: state.kb.categories.map(c => [c.id, c.name]), show: v => v.mode === 'partial' },
-      { name: 'service_id', label: 'AWS service', type: 'select', options: state.kb.services.map(s => [s.id, s.name]), show: v => v.mode === 'single' },
+      ...coverageFields(state.kb, 'What should it cover?'),
     ],
-    onSubmit: values => {
-      if (values.mode === 'partial' && !values.categories.length) throw new Error('Choose at least one category.');
-      const scope = { mode: values.mode, categories: values.mode === 'partial' ? values.categories : [], service_id: values.mode === 'single' ? values.service_id : null };
-      return api.post('/api/assessments', { title: values.title, folder_id: values.folder_id, scope });
-    },
+    onSubmit: values => api.post('/api/assessments', { title: values.title, folder_id: values.folder_id, scope: coverageScope(values) }),
   });
   if (assessment) location.hash = `#/a/${assessment.id}`;
 }
@@ -299,9 +294,10 @@ function renderStep() {
     ? state.kb.dimensions.map(d => [d, step.questions.filter(q => q.dimension === d)]).filter(([, list]) => list.length)
       .map(([dimension, list]) => `<div class="dimension"><span class="dimension-label">${esc(dimension)}</span>${list.map(questionHtml).join('')}</div>`).join('')
     : step.questions.map(questionHtml).join('');
+  const covers = state.kb.services.filter(s => s.category === step.category.id && scopeServices(state.active.scope).includes(s.id)).map(s => s.name).join(', ') || step.category.subtitle;
   $('#step').innerHTML = `<header class="step-head">
       <span class="eyebrow">// step ${state.step + 1} of ${count} · ${esc(step.category.name)}</span>
-      <h2>${esc(step.title)}</h2><p>${esc(step.lead)}</p>${step.category.subtitle ? `<p class="step-covers">Covers <span>${esc(step.category.subtitle)}</span></p>` : ''}</header>
+      <h2>${esc(step.title)}</h2><p>${esc(step.lead)}</p>${covers ? `<p class="step-covers">Covers <span>${esc(covers)}</span></p>` : ''}</header>
     <div class="step-body">${body}</div>
     <footer class="step-nav" id="step-nav"></footer>`;
   updateProgress();
@@ -325,6 +321,7 @@ function renderReview() {
   const questions = scopeQuestions(assessment.scope);
   const tally = value => questions.filter(q => assessment.answers[q.id] === value).length;
   const complete = questions.every(q => assessment.answers[q.id]);
+  const covers = state.kb.services.filter(s => s.category === step.category.id && scopeServices(state.active.scope).includes(s.id)).map(s => s.name).join(', ') || step.category.subtitle;
   $('#step').innerHTML = `<header class="step-head">
       <span class="eyebrow">// step ${state.steps.length} of ${state.steps.length} · final</span>
       <h2>Review and generate</h2><p>Check your answers and add any notes. Generating the advisory finishes this assessment: the answers lock and the advisory is saved for good. For a separate change, start a new assessment.</p></header>
@@ -743,6 +740,8 @@ async function renderReport(id) {
   const open = service => service.risks.filter(r => r.status === 'gap' || r.status === 'unresolved').length;
   const highGaps = service => service.risks.filter(r => r.status === 'gap' && r.severity === 'high').length;
   // Every service starts collapsed to its header; opening one lists its findings on the page.
+  const notAssessed = report.scope.mode === 'services' ? state.kb.services.filter(s => !report.scope.service_ids.includes(s.id)).map(s => s.name)
+    : (report.excluded_categories || []).map(category);
   const services = report.recommendations.map((service, index) => `<section class="card service minimized" id="${svcId(service)}" data-index="${index}"
       data-name="${esc(service.name)}" data-cat="${esc(category(service.category))}" data-high="${highGaps(service)}" data-open="${open(service)}" data-total="${service.risks.length}">
       <div class="card-head"><div class="grow"><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
@@ -775,7 +774,7 @@ async function renderReport(id) {
       ${report.recommendations.length ? stepGuideCard(report, id) : ''}
       ${concerns.length ? `<details class="card clarify"><summary class="card-head"><span class="grow"><strong>${concerns.length} ${concerns.length === 1 ? 'thing' : 'things'} to clarify</strong><small>Requirements you left open or that contradict each other. Settle them when you can.</small></span><span class="clarify-open" aria-hidden="true">Show</span></summary>
         <ul class="plain-list card-body">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
-      ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
+      ${notAssessed.length ? `<p class="muted small">Not assessed: ${esc(notAssessed.join(', '))}.</p>` : ''}
       ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2><button type="button" class="btn btn-sm" data-explain-all hidden>Write all AI explanations</button></div><div class="svc-list" data-findings>` : ''}
       ${services ? `${services}<dialog class="risk-dialog" data-risk-dialog aria-label="Finding">${dialogHead()}<div class="risk-slot" data-risk-slot></div></dialog></div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <p class="muted small"><span data-provider-notice>${esc(report.provider_notice)}</span> ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>

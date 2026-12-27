@@ -139,11 +139,15 @@ class AdvisoryReport:
     def _scope_lines(self) -> list[str]:
         """Describe exactly which categories or target service the snapshot covers."""
         scope = self.result.scope
-        label = {"full": "Full assessment", "partial": "Partial category assessment", "single": "Single-service assessment"}[scope.mode]
+        label = {"full": "Full assessment", "partial": "Partial category assessment", "single": "Single-service assessment",
+                 "services": "Chosen-services assessment"}[scope.mode]
         lines = [f"Assessment scope: {label}"]
         if scope.mode == "single":
             target = next((s.name for s in self.result.recommendations if s.service_id == scope.service_id), scope.service_id)
             lines.append(f"Target service: {target}")
+        elif scope.mode == "services":
+            names = {s.service_id: s.name for s in self.result.recommendations}
+            lines.append("Target services: " + ", ".join(names.get(service_id, service_id) for service_id in scope.service_ids))
         assessed = self.result.assessed_categories
         excluded = self.result.excluded_categories
         lines.append("Assessed categories: " + (", ".join(c.title() for c in assessed) or "Not recorded"))
@@ -152,6 +156,8 @@ class AdvisoryReport:
             lines.append("Skipped categories and services have not been assessed. They are not treated as secure, absent, or not applicable.")
         if scope.mode == "single":
             lines.append("The target service was chosen for review by the user. A conditional decision means that its applicability has not been established by the supplied requirements.")
+        elif scope.mode == "services":
+            lines.append("The target services were chosen for review by the user. A conditional decision means that a service's applicability has not been established by the supplied requirements.")
         return lines
 
     def _control_summary_lines(self) -> list[str]:

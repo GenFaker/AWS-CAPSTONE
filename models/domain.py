@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from enum import Enum
 import re
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 class Answer(str, Enum):
     YES = "yes"
@@ -127,9 +127,18 @@ class FindingExplanation(DomainModel):
 
 class AssessmentScope(DomainModel):
     """Explicit assessment coverage; skipped requirements are never answers."""
-    mode: Literal["full", "partial", "single"] = "full"
+    mode: Literal["full", "partial", "single", "services"] = "full"
     categories: list[str] = Field(default_factory=list, max_length=5)
     service_id: str | None = Field(default=None, max_length=64)
+    service_ids: list[str] = Field(default_factory=list, max_length=50)
+
+    @model_serializer(mode="wrap")
+    def _omit_unused_service_ids(self, handler):
+        """Scopes saved before several services could be chosen must keep serializing identically."""
+        data = handler(self)
+        if not data.get("service_ids"):
+            data.pop("service_ids", None)
+        return data
 
 class AssessmentResult(DomainModel):
     id: str

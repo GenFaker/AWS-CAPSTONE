@@ -21,6 +21,7 @@ function scopeLabel(scope) {
   if (!data.kb) return scope.mode;
   if (scope.mode === 'full') return 'Full';
   if (scope.mode === 'single') return data.kb.services.find(s => s.id === scope.service_id)?.name || 'Single service';
+  if (scope.mode === 'services') return data.kb.services.filter(s => scope.service_ids.includes(s.id)).map(s => s.name).join(', ');
   return scope.categories.map(id => data.kb.categories.find(c => c.id === id)?.name || id).join(', ');
 }
 
@@ -68,14 +69,10 @@ const RESOURCES = {
     createFields: () => [
       { name: 'title', label: 'Title', required: true, max: 100 },
       { name: 'folder_id', label: 'Folder', type: 'select', options: folderOptions() },
-      { name: 'mode', label: 'Scope', type: 'select', value: 'full', options: [['full', 'Whole website'], ['partial', 'Selected categories'], ['single', 'One AWS service']] },
-      { name: 'categories', label: 'Categories', type: 'checks', options: data.kb.categories.map(c => [c.id, c.name]), show: v => v.mode === 'partial' },
-      { name: 'service_id', label: 'AWS service', type: 'select', options: data.kb.services.map(s => [s.id, s.name]), show: v => v.mode === 'single' }],
+      ...coverageFields(data.kb, 'What should it cover?')],
     createPayload: values => {
       if (!values.folder_id) throw new Error('Create a folder first.');
-      if (values.mode === 'partial' && !values.categories.length) throw new Error('Choose at least one category.');
-      return { title: values.title, folder_id: values.folder_id,
-        scope: { mode: values.mode, categories: values.mode === 'partial' ? values.categories : [], service_id: values.mode === 'single' ? values.service_id : null } };
+      return { title: values.title, folder_id: values.folder_id, scope: coverageScope(values) };
     },
     editFields: a => [
       { name: 'title', label: 'Title', value: a.title, required: true, max: 100 },
