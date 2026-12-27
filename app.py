@@ -184,7 +184,15 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         fields = sorted({str(e["loc"][-1]) for e in error.errors() if e.get("loc")})
         if "folder_id" in fields:
             return JSONResponse({"detail": "Choose an existing folder."}, status_code=422)
-        return JSONResponse({"detail": "Check these fields: " + ", ".join(fields)}, status_code=422)
+        labels = {"title": "the name", "name": "the name", "email": "the email address", "password": "the password",
+                  "current_password": "the current password", "new_password": "the new password", "role": "the role",
+                  "notes": "the planning notes", "plan_status": "the status", "answers": "the answers", "owner_id": "the owner",
+                  "scope": "what the assessment should cover", "mode": "what the assessment should cover",
+                  "categories": "what the assessment should cover", "service_id": "the chosen AWS services",
+                  "service_ids": "the chosen AWS services"}
+        named = list(dict.fromkeys(labels[field] for field in fields if field in labels))
+        message = f"Please check {' and '.join(named)}, then try again." if named else "Something in this form wasn't accepted. Refresh the page and try again."
+        return JSONResponse({"detail": message}, status_code=422)
 
     @app.exception_handler(StorageConflict)
     async def storage_conflict(_: Request, error: StorageConflict):

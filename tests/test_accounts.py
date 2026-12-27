@@ -342,3 +342,25 @@ def test_manage_command_sets_roles(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr("sys.argv", ["manage.py", "set-role", "--email", CUSTOMER["email"], "--role", "customer"])
     with pytest.raises(SystemExit, match="at least one admin"):
         manage.main()
+
+def test_assessment_for_several_chosen_services_runs_end_to_end(client, application):
+    from models.domain import AssessmentScope
+    folder = client.post("/api/folders", json={"name": "Chosen"}).json()
+    created = client.post("/api/assessments", json={"title": "S3 and EC2", "folder_id": folder["id"],
+                                                    "scope": {"mode": "services", "service_ids": ["ec2", "s3"]}})
+    assert created.status_code == 201, created.text
+    item = created.json()
+    assert item["scope"]["service_ids"] == ["s3", "ec2"]
+    answers = {q.id: "yes" for q in application.state.knowledge_base.scope_questions(AssessmentScope.model_validate(item["scope"]))}
+    item = client.put(f"/api/assessments/{item['id']}", json={"title": item["title"], "answers": answers, "revision": item["revision"]}).json()
+    report = client.post("/api/evaluate", json={"assessment_id": item["id"], "revision": item["revision"], "title": item["title"],
+                                                "scope": item["scope"], "answers": item["answers"]})
+    assert report.status_code == 200, report.text
+    assert {r["service_id"] for r in report.json()["report"]["recommendations"]} == {"s3", "ec2"}
+
+
+def test_rejected_form_values_are_explained_in_plain_language(client):
+    folder = client.post("/api/folders", json={"name": "Errors"}).json()
+    response = client.post("/api/assessments", json={"title": "Bad", "folder_id": folder["id"], "scope": {"mode": "nope", "service_ids": "s3"}})
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Please check what the assessment should cover and the chosen AWS services, then try again."
