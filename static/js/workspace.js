@@ -425,7 +425,7 @@ async function generate() {
 }
 
 /* Step guide: the work grouped into steps (gaps, open questions, planned controls), each step
-   by AWS service. Tasks can be ticked off, and each opens its full explanation in a pop-up. */
+   by AWS service. A service opens its tasks in a pop-up, where they can be ticked off or read in full. */
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2 };
 
 function planStages(report) {
@@ -458,11 +458,13 @@ function stepGuide(report, id) {
   const steps = stages.map((stage, index) => `<section class="sg-step tone-${stage.tone}" id="sg-step-${index + 1}" data-sg-step="${index + 1}"${index ? ' hidden' : ''}>
       <header class="sg-step-head"><span class="sg-num sg-num-lg">${index + 1}</span>
         <div class="grow"><span class="sg-kicker">Step ${index + 1} of ${stages.length}</span><h2>${esc(stage.title)}</h2><p>${esc(stage.lead)}</p>
-          <p class="sg-todo">When you finish a task, click "Mark as done".</p></div>
+          <p class="sg-todo">Open a service to see its tasks. When you finish one, click "Mark as done".</p></div>
         <span class="sg-step-count" data-sg-stepcount="${index + 1}">0 of ${stage.tasks.length} done</span></header>
-      ${stage.branches.map(({ service, risks }) => `<div class="sg-service">
-        <h3>${esc(service.name)}<span>${risks.length} ${risks.length === 1 ? 'task' : 'tasks'}</span></h3>
-        <ul class="sg-tasks">${risks.map(risk => {
+      ${stage.branches.map(({ service, risks }) => `<div class="sg-service" data-sg-service>
+        <button type="button" class="sg-open" data-sg-open aria-haspopup="dialog"><span class="grow"><strong>${esc(service.name)}</strong>
+          <small><span data-sg-servicecount></span>${(high => high ? ` · ${high} high priority` : '')(risks.filter(risk => risk.severity === 'high').length)}</small></span><span class="sg-arrow" aria-hidden="true">&rarr;</span></button>
+        <dialog class="risk-dialog" data-service="${esc(service.name)}" data-stage="${esc(stage.title)}" aria-label="${esc(service.name)}">${dialogHead('<button type="button" class="btn btn-sm" data-sg-back hidden>&larr; All tasks</button>')}
+        <div class="risk-slot" data-risk-slot><ul class="sg-tasks">${risks.map(risk => {
           const [label, tone] = PRIORITY[risk.severity] || [risk.severity, ''];
           const key = taskKey(service, risk);
           const watching = watchFor(report.dataset_notes, service, risk).length;
@@ -475,19 +477,18 @@ function stepGuide(report, id) {
               <button type="button" class="sg-more" data-sg-more aria-haspopup="dialog">Full details${watching ? ` · ${watching} to watch` : ''}<span class="sr-only"> for ${esc(risk.title)}</span> <span aria-hidden="true">&rarr;</span></button></div></div>
             <div data-sg-body data-index="${report.recommendations.indexOf(service)}" data-place="${esc(`${service.name} · ${risk.dimension}`)}" hidden>${riskBody(report, service, risk)}</div>
           </li>`;
-        }).join('')}</ul></div>`).join('')}
+        }).join('')}</ul></div></dialog></div>`).join('')}
       <footer class="sg-step-foot">${index ? `<button type="button" class="btn" data-sg-jump="sg-step-${index}"><span aria-hidden="true">&larr;</span> Step ${index}</button>` : '<span></span>'}
         ${index < stages.length - 1 ? `<button type="button" class="btn btn-primary" data-sg-jump="sg-step-${index + 2}">Next: ${esc(stages[index + 1].title)} <span aria-hidden="true">&rarr;</span></button>`
           : `<a class="btn" href="#/r/${esc(id)}">Back to the advisory</a>`}</footer>
     </section>`).join('');
   return `<div class="sg" data-findings>${nav}<div class="sg-main">${steps}</div>
-    <div hidden>${report.recommendations.map(explainStatus).join('')}</div>${FINDING_DIALOG}</div>`;
+    <div hidden>${report.recommendations.map(explainStatus).join('')}</div></div>`;
 }
 
 function initStepGuide(reportId, onOpen) {
   const root = $('.sg');
   if (!root) return;
-  const openFinding = initFindingDialog();
   const storeKey = `steps-done:${reportId}`;
   let done;
   try { done = new Set(JSON.parse(localStorage.getItem(storeKey) || '[]')); } catch { done = new Set(); }
@@ -498,6 +499,12 @@ function initStepGuide(reportId, onOpen) {
     $('[data-sg-done]', root).textContent = `${count} of ${boxes.length} done`;
     $('[data-sg-pct]', root).textContent = `${boxes.length ? Math.round(count / boxes.length * 100) : 0}%`;
     $('[data-sg-bar]', root).value = count;
+    $$('[data-sg-service]', root).forEach(service => {
+      const inService = $$('[data-sg-check]', service);
+      const finished = inService.filter(box => box.checked).length;
+      $('[data-sg-servicecount]', service).textContent = `${finished} of ${inService.length} done`;
+      service.classList.toggle('complete', finished === inService.length);
+    });
     $$('[data-sg-step]', root).forEach(step => {
       const inStep = $$('[data-sg-check]', step);
       const finished = inStep.filter(box => box.checked).length;
@@ -517,16 +524,43 @@ function initStepGuide(reportId, onOpen) {
   root.addEventListener('click', event => {
     const jump = event.target.closest('[data-sg-jump]');
     if (jump) { show(jump.dataset.sgJump); return; }
+    const service = event.target.closest('[data-sg-service]');
+    if (!service) return;
+    const dialog = $('dialog', service);
+    if (event.target.closest('[data-sg-open]')) { listTasks(dialog); $('[data-sg-open]', service).focus(); dialog.showModal(); return; }   // Closing returns the keyboard to the service.
+    if (event.target === dialog || event.target.closest('[data-risk-close]')) { dialog.close(); return; }
+    if (event.target.closest('[data-sg-back]')) { listTasks(dialog); return; }
     // Anywhere on a task opens it, except its own controls. "Full details" is the button for keyboards.
     const task = event.target.closest('.sg-task');
     if (!task || (event.target.closest('a, button, input, label') && !event.target.closest('[data-sg-more]')) || getSelection().toString()) return;
+    readTask(dialog, task);
+  });
+  $$('dialog', root).forEach(dialog => dialog.addEventListener('close', () => listTasks(dialog)));
+  // A service's pop-up shows its list of tasks, or one task in full.
+  let reading = null;
+  const listTasks = dialog => {
+    const last = reading;
+    reading = null;
+    last?.putBack();
+    fillDialogHead(dialog, { place: dialog.dataset.stage, title: dialog.dataset.service, badges: [] });
+    $('.sg-tasks', dialog).hidden = false;
+    $('[data-sg-back]', dialog).hidden = true;
+    $('[data-risk-slot]', dialog).scrollTop = last?.scroll || 0;
+    if (last) $('[data-sg-more]', last.task).focus({ preventScroll: true });
+  };
+  const readTask = (dialog, task) => {
     const holder = $('[data-sg-body]', task);
     const index = Number(holder.dataset.index);
-    openFinding({ trigger: $('[data-sg-more]', task), place: holder.dataset.place, title: $('.sg-task-name', task).textContent,
+    const scroll = $('[data-risk-slot]', dialog).scrollTop;
+    const putBack = showFinding(dialog, { place: holder.dataset.place, title: $('.sg-task-name', task).textContent,
       badges: [$('.sg-pri', task)], body: $('.risk-body', holder), status: $$('.fx-status', root)[index] });
+    reading = { task, scroll, putBack };
+    $('.sg-tasks', dialog).hidden = true;
+    $('[data-sg-back]', dialog).hidden = false;
+    $('[data-sg-back]', dialog).focus();
+    $('[data-risk-slot]', dialog).scrollTop = 0;
     onOpen(index);
-  });
-  // One step at a time: the list on the left (or Next) switches which step is shown.
+  };  // One step at a time: the list on the left (or Next) switches which step is shown.
   const show = stepId => {
     $$('[data-sg-step]', root).forEach(step => { step.hidden = step.id !== stepId; });
     $$('.sg-jump', root).forEach(tab => {
@@ -595,10 +629,25 @@ function riskBody(report, service, risk) {
       `<a href="${safeLink(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.framework)} ${esc(f.reference)} &nearr;</a>`).join('')}</div></div>`;
 }
 
-const FINDING_DIALOG = `<dialog class="risk-dialog" data-risk-dialog aria-labelledby="risk-dialog-title">
-    <header><div class="grow"><p data-risk-place></p><h2 id="risk-dialog-title" data-risk-title></h2><div class="row wrap" data-risk-badges></div></div>
-      <button type="button" class="btn btn-sm" data-risk-close>Close</button></header>
-    <div class="risk-slot" data-risk-slot></div></dialog>`;
+const dialogHead = (back = '') => `<header>${back}<div class="grow"><p data-risk-place></p><h2 data-risk-title></h2><div class="row wrap" data-risk-badges></div></div>
+      <button type="button" class="btn btn-sm" data-risk-close>Close</button></header>`;
+
+function fillDialogHead(dialog, { place, title, badges }) {
+  $('[data-risk-place]', dialog).textContent = place;
+  $('[data-risk-title]', dialog).textContent = title;
+  $('[data-risk-badges]', dialog).replaceChildren(...badges.map(badge => badge.cloneNode(true)));
+}
+
+/* Move a finding's text into a pop-up. The service's AI progress line comes along, so its errors are seen there too.
+   Returns the function that puts both back. */
+function showFinding(dialog, { body, status, ...head }) {
+  const bodyHome = body.parentElement;
+  const statusHome = status.parentElement;
+  const next = status.nextSibling;
+  fillDialogHead(dialog, head);
+  $('[data-risk-slot]', dialog).append(status, body);
+  return () => { bodyHome.append(body); statusHome.insertBefore(status, next); };
+}
 
 function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canReview }) {
   const find = riskId => report.recommendations.flatMap(s => s.risks).find(r => r.id === riskId);
@@ -730,20 +779,13 @@ async function renderReport(id) {
         <ul class="plain-list card-body">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
       ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2><button type="button" class="btn btn-sm" data-explain-all hidden>Write all AI explanations</button></div><div class="svc-list" data-findings>` : ''}
-      ${services ? `${services}${FINDING_DIALOG}</div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
+      ${services ? `${services}<dialog class="risk-dialog" data-risk-dialog aria-label="Finding">${dialogHead()}<div class="risk-slot" data-risk-slot></div></dialog></div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small"><span data-provider-notice>${esc(report.provider_notice)}</span> ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
   initServiceBar(initExplanations(id, report, saved));
-  const openFinding = initFindingDialog();
-  $$('details.risk > summary').forEach(summary => summary.addEventListener('click', event => {
-    event.preventDefault();
-    const item = summary.parentElement;
-    const card = item.closest('.service');
-    openFinding({ trigger: summary, place: `${$('h2', card).textContent} · ${$('.risk-dim', summary).textContent}`, title: $('strong', summary).textContent,
-      badges: $$('.badge', summary), body: $('.risk-body', item), status: $('.fx-status', card) });
-  }));
+  initFindingDialog();
 }
 
 /* Step guide page: the advisory's steps on a page of their own. */
@@ -777,29 +819,25 @@ function initServiceBar(onOpen) {
   }));
 }
 
-/* The pop-up that shows one finding, so the list on the page never stretches. Returns the function that opens it. */
+/* Choosing a finding opens it in a pop-up, so the list on the page never stretches. */
 function initFindingDialog() {
   const dialog = $('[data-risk-dialog]');
-  if (!dialog) return null;
-  const slot = $('[data-risk-slot]', dialog);
+  if (!dialog) return;
   let putBack = null;
   dialog.addEventListener('close', () => putBack());
   dialog.addEventListener('click', event => {
     if (event.target === dialog || event.target.closest('[data-risk-close]')) dialog.close();
   });
-  return ({ trigger, place, title, badges, body, status }) => {
-    const bodyHome = body.parentElement;
-    const statusHome = status.parentElement;
-    const next = status.nextSibling;
-    putBack = () => { bodyHome.append(body); statusHome.insertBefore(status, next); };
-    $('[data-risk-place]', dialog).textContent = place;
-    $('[data-risk-title]', dialog).textContent = title;
-    $('[data-risk-badges]', dialog).replaceChildren(...badges.map(badge => badge.cloneNode(true)));
-    slot.append(status, body);            // The service's AI progress line comes along, so its errors are seen here too.
-    trigger.focus({ preventScroll: true });   // Closing returns the keyboard here.
+  $$('details.risk > summary').forEach(summary => summary.addEventListener('click', event => {
+    event.preventDefault();
+    const item = summary.parentElement;
+    const card = item.closest('.service');
+    putBack = showFinding(dialog, { place: `${$('h2', card).textContent} · ${$('.risk-dim', summary).textContent}`, title: $('strong', summary).textContent,
+      badges: $$('.badge', summary), body: $('.risk-body', item), status: $('.fx-status', card) });
+    summary.focus({ preventScroll: true });   // Closing returns the keyboard to this row.
     dialog.showModal();
-    slot.scrollTop = 0;
-  };
+    $('[data-risk-slot]', dialog).scrollTop = 0;
+  }));
 }
 
 async function exportReport(id, format) {

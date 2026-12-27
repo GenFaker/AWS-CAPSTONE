@@ -2460,8 +2460,20 @@ body .risk-dialog { width: min(860px, 100% - 32px); max-height: min(860px, 100dv
 .risk-slot { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .risk-slot .risk-body { padding-top: 18px; }
 body:has(.risk-dialog[open]) { overflow: hidden; }
+/* Step guide: one short row per service; its tasks are in the pop-up */
+.sg-open { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 22px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+.sg-open:hover { background: rgba(255, 255, 255, .04); }
+.sg-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 18px; }
+.sg-open strong { display: block; font-size: 16.5px; }
+.sg-open small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.sg-service + .sg-service { margin-top: -10px; }
+.sg-arrow { flex: none; color: var(--muted); }
+.sg-service.complete .sg-open small { color: var(--ok); }
+.risk-dialog [data-risk-badges]:empty { display: none; }
 @media (max-width: 720px) {
   body .risk-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 24px); }
   .risk-dialog > header { padding: 14px 16px 12px; }
+  .risk-dialog > header:has([data-sg-back]:not([hidden])) { flex-wrap: wrap; justify-content: space-between; }
+  .risk-dialog > header:has([data-sg-back]:not([hidden])) .grow { order: 3; flex: 1 0 100%; }
   .risk-slot .risk-body { padding-left: 16px; padding-right: 16px; }
 }
