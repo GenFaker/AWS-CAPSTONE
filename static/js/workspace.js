@@ -8,7 +8,7 @@ const RISK_STATUS = { gap: ['Control gap', 'badge-red'], unresolved: ['Unresolve
 const SEVERITY = { high: 'badge-red', medium: 'badge-amber', low: '' };
 const DOC_HOSTS = ['docs.aws.amazon.com', 'www.cisecurity.org', 'www.nist.gov', 'nvlpubs.nist.gov'];
 
-const state = { kb: null, folders: [], assessments: [], active: null, category: 0, steps: [], step: 0, dirty: false, pendingRisk: null };
+const state = { kb: null, folders: [], assessments: [], active: null, category: 0, steps: [], step: 0, dirty: false };
 let saveTimer;
 let saving = Promise.resolve();
 let editVersion = 0;
@@ -110,18 +110,6 @@ async function route() {
     view().innerHTML = `<div class="card empty"><h3>${error.status === 404 ? 'Not found' : 'Something went wrong'}</h3><p>${esc(error.message)}</p><a class="btn" href="#/">Back to assessments</a></div>`;
   }
   window.scrollTo(0, 0);
-  openPendingRisk();
-}
-
-/* A task clicked on the step guide page opens its full explanation on the advisory page. */
-function openPendingRisk() {
-  const target = state.pendingRisk && document.getElementById(state.pendingRisk);
-  state.pendingRisk = null;
-  if (!target) return;
-  const card = target.closest('.service');
-  if (card.classList.contains('minimized')) $(`[data-svc-min="${card.id}"]`).click();
-  target.scrollIntoView({ block: 'center' });
-  target.querySelector('summary').click();
 }
 
 /* Route line shown on every workspace page: folder → answer → review → advisory. */
@@ -437,8 +425,7 @@ async function generate() {
 }
 
 /* Step guide: the work grouped into steps (gaps, open questions, planned controls), each step
-   by AWS service. Tasks can be ticked off, and each links to its full explanation. */
-const riskAnchor = (service, risk) => `risk-${service.service_id}-${service.risks.indexOf(risk)}`;
+   by AWS service. Tasks can be ticked off, and each opens its full explanation in a pop-up. */
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2 };
 
 function planStages(report) {
@@ -485,19 +472,22 @@ function stepGuide(report, id) {
               <strong class="sg-task-name">${esc(risk.title)}</strong>
               <p>${esc(risk.action)}</p>
               <div class="sg-task-actions"><label class="sg-done-toggle" for="sg-c-${index}-${esc(service.service_id)}-${risks.indexOf(risk)}" aria-hidden="true"><svg class="sg-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="when-todo">Mark as done</span><span class="when-done">Done</span></label>
-              <button type="button" class="sg-more" data-risk="${riskAnchor(service, risk)}">Full details${watching ? ` · ${watching} to watch` : ''} <span aria-hidden="true">&rarr;</span></button></div></div>
+              <button type="button" class="sg-more" data-sg-more aria-haspopup="dialog">Full details${watching ? ` · ${watching} to watch` : ''}<span class="sr-only"> for ${esc(risk.title)}</span> <span aria-hidden="true">&rarr;</span></button></div></div>
+            <div data-sg-body data-index="${report.recommendations.indexOf(service)}" data-place="${esc(`${service.name} · ${risk.dimension}`)}" hidden>${riskBody(report, service, risk)}</div>
           </li>`;
         }).join('')}</ul></div>`).join('')}
       <footer class="sg-step-foot">${index ? `<button type="button" class="btn" data-sg-jump="sg-step-${index}"><span aria-hidden="true">&larr;</span> Step ${index}</button>` : '<span></span>'}
         ${index < stages.length - 1 ? `<button type="button" class="btn btn-primary" data-sg-jump="sg-step-${index + 2}">Next: ${esc(stages[index + 1].title)} <span aria-hidden="true">&rarr;</span></button>`
           : `<a class="btn" href="#/r/${esc(id)}">Back to the advisory</a>`}</footer>
     </section>`).join('');
-  return `<div class="sg">${nav}<div class="sg-main">${steps}</div></div>`;
+  return `<div class="sg" data-findings>${nav}<div class="sg-main">${steps}</div>
+    <div hidden>${report.recommendations.map(explainStatus).join('')}</div>${FINDING_DIALOG}</div>`;
 }
 
-function initStepGuide(reportId) {
+function initStepGuide(reportId, onOpen) {
   const root = $('.sg');
   if (!root) return;
+  const openFinding = initFindingDialog();
   const storeKey = `steps-done:${reportId}`;
   let done;
   try { done = new Set(JSON.parse(localStorage.getItem(storeKey) || '[]')); } catch { done = new Set(); }
@@ -527,8 +517,14 @@ function initStepGuide(reportId) {
   root.addEventListener('click', event => {
     const jump = event.target.closest('[data-sg-jump]');
     if (jump) { show(jump.dataset.sgJump); return; }
-    const more = event.target.closest('[data-risk]');
-    if (more) { state.pendingRisk = more.dataset.risk; location.hash = `#/r/${reportId}`; }
+    // Anywhere on a task opens it, except its own controls. "Full details" is the button for keyboards.
+    const task = event.target.closest('.sg-task');
+    if (!task || (event.target.closest('a, button, input, label') && !event.target.closest('[data-sg-more]')) || getSelection().toString()) return;
+    const holder = $('[data-sg-body]', task);
+    const index = Number(holder.dataset.index);
+    openFinding({ trigger: $('[data-sg-more]', task), place: holder.dataset.place, title: $('.sg-task-name', task).textContent,
+      badges: [$('.sg-pri', task)], body: $('.risk-body', holder), status: $$('.fx-status', root)[index] });
+    onOpen(index);
   });
   // One step at a time: the list on the left (or Next) switches which step is shown.
   const show = stepId => {
@@ -550,7 +546,7 @@ function stepGuideCard(report, id) {
   const tasks = stages.reduce((sum, stage) => sum + stage.tasks.length, 0);
   return `<section class="card guide-card">
     <div class="guide-card-text"><span class="eyebrow">// your step guide</span><h2>What to do next</h2>
-      <p>${stages.length ? `${stages.length} ${stages.length === 1 ? 'step' : 'steps'} and ${tasks} ${tasks === 1 ? 'task' : 'tasks'}, in the order to do them. Each task links back to its full explanation here.`
+      <p>${stages.length ? `${stages.length} ${stages.length === 1 ? 'step' : 'steps'} and ${tasks} ${tasks === 1 ? 'task' : 'tasks'}, in the order to do them. Each task opens its full explanation.`
         : 'No gaps, open questions or planned controls to follow up. Your stated plan is clear.'}</p>
       ${stages.length ? `<ul class="guide-card-steps">${stages.map((stage, index) => `<li class="tone-${stage.tone}"><b>${index + 1}</b>${esc(stage.title)}<span>${stage.tasks.length}</span></li>`).join('')}</ul>` : ''}</div>
     ${stages.length ? `<a class="btn btn-primary btn-lg" href="#/s/${esc(id)}">Open the step guide <span aria-hidden="true">&rarr;</span></a>` : ''}
@@ -587,6 +583,23 @@ function findingBody(risk, item, evidence, canReview) {
         <p>${esc(e.excerpt)}</p>${safeLink(e.url) !== '#' ? `<a href="${safeLink(e.url)}" target="_blank" rel="noopener noreferrer">Official page for this rule &nearr;</a>` : ''}</div></li>`).join('')}</ol>` : ''}</section>`;
 }
 
+const explainStatus = service => `<p class="fx-status" data-explain-status="${esc(service.service_id)}" role="status" hidden></p>`;
+
+/* The full text of one finding, on the advisory and on the step guide. */
+function riskBody(report, service, risk) {
+  const notes = report.finding_evidence?.[risk.id]?.length ? [] : watchFor(report.dataset_notes, service, risk);
+  return `<div class="risk-body">${report.finding_explanations?.[risk.id] ? `<div class="fx" data-finding="${esc(risk.id)}"></div>`
+      : `<p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>`}
+    ${notes.map(note => `<p><strong>${note.kind === 'finding' ? 'Watch for' : 'Also check'}:</strong> ${esc(note.excerpt)}</p>`).join('')}
+    <div class="links"><a href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">AWS documentation &nearr;</a>${risk.frameworks.map(f =>
+      `<a href="${safeLink(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.framework)} ${esc(f.reference)} &nearr;</a>`).join('')}</div></div>`;
+}
+
+const FINDING_DIALOG = `<dialog class="risk-dialog" data-risk-dialog aria-labelledby="risk-dialog-title">
+    <header><div class="grow"><p data-risk-place></p><h2 id="risk-dialog-title" data-risk-title></h2><div class="row wrap" data-risk-badges></div></div>
+      <button type="button" class="btn btn-sm" data-risk-close>Close</button></header>
+    <div class="risk-slot" data-risk-slot></div></dialog>`;
+
 function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canReview }) {
   const find = riskId => report.recommendations.flatMap(s => s.risks).find(r => r.id === riskId);
   const boxes = service => service.risks.map(risk => document.querySelector(`[data-finding="${risk.id}"]`)).filter(Boolean);
@@ -618,7 +631,7 @@ function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canRe
     return work;
   };
   report.recommendations.forEach(service => service.risks.forEach(risk => { if (report.finding_explanations?.[risk.id]) draw(risk); }));
-  const list = $('[data-svc-list]');
+  const list = $('[data-findings]');
   if (!list) return () => {};
   list.addEventListener('click', async event => {
     const again = event.target.closest('[data-explain-again]');
@@ -659,7 +672,7 @@ function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canRe
       if (!all.hidden && all.isConnected) toast('AI explanations stopped early. Open a service to see why.', true);
     });
   }
-  return svcId => { const service = report.recommendations[Number(document.getElementById(svcId)?.dataset.index)]; if (service) explain(service); };
+  return index => { explain(report.recommendations[index]); };
 }
 
 /* Advisory report --------------------------------------------------------------- */
@@ -689,16 +702,12 @@ async function renderReport(id) {
         <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} ${service.risks.length === 1 ? 'task' : 'tasks'}${open(service) ? ` · ${open(service)} to fix first` : ''}${highGaps(service) ? ` · ${highGaps(service)} high-priority ${highGaps(service) === 1 ? 'gap' : 'gaps'}` : ''}</p></div>
         <button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show</span><span class="sr-only"> ${esc(service.name)}</span></button></div>
       <div class="svc-body" id="${svcId(service)}-body" hidden>
-      <p class="fx-status" data-explain-status="${esc(service.service_id)}" role="status" hidden></p>
+      ${explainStatus(service)}
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
-        return `<details class="risk" id="${riskAnchor(service, risk)}"><summary aria-haspopup="dialog"><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
+        return `<details class="risk"><summary aria-haspopup="dialog"><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
           <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc((PRIORITY[risk.severity] || [`${risk.severity} priority`])[0])}</span>${(count => count ? `<span class="badge badge-watch">${count} to watch</span>` : '')(watchFor(report.dataset_notes, service, risk).length)}</summary>
-          <div class="risk-body">${report.finding_explanations?.[risk.id] ? `<div class="fx" data-finding="${esc(risk.id)}"></div>`
-            : `<p>${esc(risk.description)}</p><p><strong>Recommended action:</strong> ${esc(risk.action)}</p>`}
-          ${report.finding_evidence?.[risk.id]?.length ? '' : notesFor(service).filter(note => note.risk_id === risk.id).map(note => `<p><strong>${note.kind === 'finding' ? 'Watch for' : 'Also check'}:</strong> ${esc(note.excerpt)}</p>`).join('')}
-          <div class="links"><a href="${safeLink(risk.aws_doc_url)}" target="_blank" rel="noopener noreferrer">AWS documentation &nearr;</a>${risk.frameworks.map(f =>
-            `<a href="${safeLink(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.framework)} ${esc(f.reference)} &nearr;</a>`).join('')}</div></div></details>`;
+          ${riskBody(report, service, risk)}</details>`;
       }).join('')}
       ${report.ai_explanations?.[service.service_id] ? `<div class="note"><strong>${remote ? 'AI explanation (not reviewed by an expert)' : 'Explanation'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}
       ${(general => general.length ? `<div class="good-to-know"><strong>Good to know</strong><ul>${general.map(note => `<li>${esc(note.excerpt)}</li>`).join('')}</ul></div>` : '')(notesFor(service).filter(note => !riskIds(service).has(note.risk_id)))}
@@ -720,29 +729,34 @@ async function renderReport(id) {
       ${concerns.length ? `<details class="card clarify"><summary class="card-head"><span class="grow"><strong>${concerns.length} ${concerns.length === 1 ? 'thing' : 'things'} to clarify</strong><small>Requirements you left open or that contradict each other. Settle them when you can.</small></span><span class="clarify-open" aria-hidden="true">Show</span></summary>
         <ul class="plain-list card-body">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
-      ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2><button type="button" class="btn btn-sm" data-explain-all hidden>Write all AI explanations</button></div><div class="svc-list" data-svc-list>` : ''}
-      ${services ? `${services}<dialog class="risk-dialog" data-risk-dialog aria-labelledby="risk-dialog-title">
-        <header><div class="grow"><p data-risk-place></p><h2 id="risk-dialog-title" data-risk-title></h2><div class="row wrap" data-risk-badges></div></div>
-          <button type="button" class="btn btn-sm" data-risk-close>Close</button></header>
-        <div class="risk-slot" data-risk-slot></div></dialog></div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
+      ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2><button type="button" class="btn btn-sm" data-explain-all hidden>Write all AI explanations</button></div><div class="svc-list" data-findings>` : ''}
+      ${services ? `${services}${FINDING_DIALOG}</div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small"><span data-provider-notice>${esc(report.provider_notice)}</span> ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
   initServiceBar(initExplanations(id, report, saved));
-  initFindingDialog();
+  const openFinding = initFindingDialog();
+  $$('details.risk > summary').forEach(summary => summary.addEventListener('click', event => {
+    event.preventDefault();
+    const item = summary.parentElement;
+    const card = item.closest('.service');
+    openFinding({ trigger: summary, place: `${$('h2', card).textContent} · ${$('.risk-dim', summary).textContent}`, title: $('strong', summary).textContent,
+      badges: $$('.badge', summary), body: $('.risk-body', item), status: $('.fx-status', card) });
+  }));
 }
 
 /* Step guide page: the advisory's steps on a page of their own. */
 async function renderSteps(id) {
-  const { report, assessment_id: assessmentId } = await api.get(`/api/reports/${id}`);
+  const saved = await api.get(`/api/reports/${id}`);
+  const { report, assessment_id: assessmentId } = saved;
   const stages = planStages(report);
   const tasks = stages.reduce((sum, stage) => sum + stage.tasks.length, 0);
   view().innerHTML = assessmentRoute(3, { assessmentId, reportId: id }, 'Step guide') + `<a href="#/r/${esc(id)}">&larr; Back to the advisory</a>
     <div class="page-head"><div><h1>What to do next</h1><p>${esc(report.title)} · ${stages.length} ${stages.length === 1 ? 'step' : 'steps'}, ${tasks} ${tasks === 1 ? 'task' : 'tasks'}</p></div>
       <a class="btn" href="#/r/${esc(id)}">View the full advisory</a></div>
     ${stages.length ? stepGuide(report, id) : `<div class="card empty"><h3>Nothing to follow up</h3><p>Your stated plan has no gaps, open questions or planned controls to check.</p><a class="btn" href="#/r/${esc(id)}">Back to the advisory</a></div>`}`;
-  initStepGuide(id);
+  initStepGuide(id, initExplanations(id, report, saved));
 }
 
 /* Show or hide a service's list of findings on the page. */
@@ -754,7 +768,7 @@ function initServiceBar(onOpen) {
     $('.svc-body', card).hidden = !open;
     button.setAttribute('aria-expanded', String(open));
     $('[data-label]', button).textContent = open ? 'Hide' : 'Show';
-    if (open) onOpen(card.id);
+    if (open) onOpen(Number(card.dataset.index));
   }));
   // The whole header row toggles its service, like the "things to clarify" panel above; the button stays for keyboards.
   $$('.service > .card-head').forEach(head => head.addEventListener('click', event => {
@@ -763,36 +777,29 @@ function initServiceBar(onOpen) {
   }));
 }
 
-/* Choosing a finding opens it in a pop-up, so the list on the page never stretches. */
+/* The pop-up that shows one finding, so the list on the page never stretches. Returns the function that opens it. */
 function initFindingDialog() {
   const dialog = $('[data-risk-dialog]');
-  if (!dialog) return;
+  if (!dialog) return null;
   const slot = $('[data-risk-slot]', dialog);
-  let finding = null;
-  let status = null;                      // The service's AI progress line comes along, so its errors are seen here too.
-  const open = item => {
-    finding = item;
-    const card = item.closest('.service');
-    status = $('.fx-status', card);
-    $('[data-risk-place]', dialog).textContent = `${$('h2', card).textContent} · ${$('.risk-dim', item).textContent}`;
-    $('[data-risk-title]', dialog).textContent = $('summary strong', item).textContent;
-    $('[data-risk-badges]', dialog).replaceChildren(...$$('summary .badge', item).map(badge => badge.cloneNode(true)));
-    slot.append(status, $('.risk-body', item));
-    $('summary', item).focus({ preventScroll: true });   // Closing returns the keyboard to this row.
-    dialog.showModal();
-    slot.scrollTop = 0;
-  };
-  dialog.addEventListener('close', () => {
-    finding.closest('.svc-body').prepend(status);
-    finding.append($('.risk-body', slot));
-  });
+  let putBack = null;
+  dialog.addEventListener('close', () => putBack());
   dialog.addEventListener('click', event => {
     if (event.target === dialog || event.target.closest('[data-risk-close]')) dialog.close();
   });
-  $$('.svc-list details.risk > summary').forEach(summary => summary.addEventListener('click', event => {
-    event.preventDefault();
-    open(summary.parentElement);
-  }));
+  return ({ trigger, place, title, badges, body, status }) => {
+    const bodyHome = body.parentElement;
+    const statusHome = status.parentElement;
+    const next = status.nextSibling;
+    putBack = () => { bodyHome.append(body); statusHome.insertBefore(status, next); };
+    $('[data-risk-place]', dialog).textContent = place;
+    $('[data-risk-title]', dialog).textContent = title;
+    $('[data-risk-badges]', dialog).replaceChildren(...badges.map(badge => badge.cloneNode(true)));
+    slot.append(status, body);            // The service's AI progress line comes along, so its errors are seen here too.
+    trigger.focus({ preventScroll: true });   // Closing returns the keyboard here.
+    dialog.showModal();
+    slot.scrollTop = 0;
+  };
 }
 
 async function exportReport(id, format) {

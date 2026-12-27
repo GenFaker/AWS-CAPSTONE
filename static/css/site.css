@@ -446,8 +446,6 @@ details.risk[open] summary::after { content: "\2212"; color: var(--accent); }
 .tone-teal { --tone: var(--teal-deep); --tone-soft: var(--teal-soft); }
 
 .details-title { margin-top: 12px; font-size: 18px; }
-details.risk.flash { animation: flash 1.6s ease-out; }
-@keyframes flash { 0%, 30% { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); } 100% { background: transparent; box-shadow: none; } }
 
 /* Finished assessment */
 .finished { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 22px 24px; margin-bottom: 26px; border-left: 4px solid var(--teal-deep); background: linear-gradient(90deg, var(--teal-soft), var(--surface) 55%); }
@@ -2287,7 +2285,7 @@ body .badge-blue, body .badge-watch { --dot: #6cb6ff; }
 body .badge-red, body .badge-amber, body .badge-green, body .badge-blue, body .badge-watch { background: rgba(0, 0, 0, .38); border-color: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .86); }
 
 /* Step guide priority tags: same glass pill + dot as the badges */
-body .sg-task .sg-pri {
+body :is(.sg-task, .risk-dialog) .sg-pri {
   --dot: rgba(255, 255, 255, .55);
   display: inline-flex; align-items: center; gap: 7px; width: auto;
   height: 24px; padding: 0 11px 0 9px; border-radius: 999px;
@@ -2295,10 +2293,10 @@ body .sg-task .sg-pri {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); color: rgba(255, 255, 255, .86);
   font: 500 12px/1 var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap;
 }
-body .sg-task .sg-pri::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 8px var(--dot); }
-body .sg-task .sg-pri-high { --dot: #ff6b6b; }
-body .sg-task .sg-pri-medium { --dot: #f5c542; }
-body .sg-task .sg-pri-low { --dot: #3ddc84; }
+body :is(.sg-task, .risk-dialog) .sg-pri::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 8px var(--dot); }
+body :is(.sg-task, .risk-dialog) .sg-pri-high { --dot: #ff6b6b; }
+body :is(.sg-task, .risk-dialog) .sg-pri-medium { --dot: #f5c542; }
+body :is(.sg-task, .risk-dialog) .sg-pri-low { --dot: #3ddc84; }
 body .sg-task.is-done .sg-pri, body .sg-task.done .sg-pri { opacity: .55; }
 
 /* Assessments table: the whole row opens the assessment (stretched link) */
@@ -2448,6 +2446,8 @@ body .tour-burst-mark { width: 76px; height: 49px; }
 .fx-evidence a { font-size: 14px; }
 
 /* ===== Findings: the list stays on the page, each finding opens in a pop-up ===== */
+body .sg-task { cursor: pointer; transition: background-color .15s; }
+body .sg-task:hover { background: rgba(255, 255, 255, .03); }
 .svc-list details.risk > summary::after { content: "\2192"; }
 body .risk-dialog { width: min(860px, 100% - 32px); max-height: min(860px, 100dvh - 48px); overflow: hidden; background: rgba(8, 10, 12, .96); }
 .risk-dialog[open] { display: flex; flex-direction: column; }
