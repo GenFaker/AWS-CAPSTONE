@@ -1,7 +1,7 @@
-/* ASCII landscape behind every page: a dusk sky over dark hills. The source is a procedurally
+/* ASCII dusk sky behind every page, glowing orange towards the bottom. The source is a procedurally
    generated light field (no video or image), sampled per character cell and drawn as glyphs.
-   The log in and sign-up pages animate the whole scene. Pages with content keep the hills and
-   sun still, drawn softer, and only a few faint dots drift across the sky. */
+   The log in and sign-up pages animate the whole scene. On pages with content
+   the sun stays still, drawn softer, and only a few faint dots drift across the sky. */
 'use strict';
 
 (() => {
@@ -12,7 +12,7 @@
   canvas.setAttribute('aria-hidden', 'true');
   document.body.prepend(canvas);
   const screen = canvas.getContext('2d');
-  const still = document.createElement('canvas');   // the hills and sun, drawn once per size
+  const still = document.createElement('canvas');   // the sun, drawn once per size
   let ctx = screen;
   if (!screen) { canvas.remove(); return; }
 
@@ -60,13 +60,12 @@
         const k = fract(Math.sin(x * 127.1 + y * 311.7) * 43758.545);
         const cx = x * cw + cw / 2, cy = y * ch;
         ctx.globalAlpha = soft ? .6 : 1;
-        if (L < .27) {
-          ctx.fillStyle = soft ? 'rgba(8,16,30,.86)' : 'rgba(8,16,30,.52)'; ctx.fillRect(x * cw, cy, cw, ch);
-          ctx.fillStyle = 'rgba(205,224,236,.5)'; ctx.fillText(':;1s5$:.'[Math.floor(k * 8 + L * 20) & 7], cx, cy);
-        } else if (warm > 20 && L < .7) {
+        if (warm > 20 && L < .7) {
           ctx.fillStyle = `rgba(255,255,255,${.24 + (.7 - L) * .55})`; ctx.fillText('@0G8@6C0'[Math.floor(k * 3 + L * 14) & 7], cx, cy);
         } else if (soft && !reduce) {
           sky.push([x, y, k]);
+        } else if (L < .27) {
+          continue;   // the clear, glowing sky near the horizon
         } else if (L > .6) {
           if (k < .18) continue;
           ctx.fillStyle = 'rgba(255,255,255,.46)'; ctx.fillText('.', cx, cy - 2);
