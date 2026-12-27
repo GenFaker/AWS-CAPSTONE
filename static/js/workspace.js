@@ -530,10 +530,8 @@ function initStepGuide(reportId, onOpen) {
     if (event.target.closest('[data-sg-open]')) { listTasks(dialog); $('[data-sg-open]', service).focus(); dialog.showModal(); return; }   // Closing returns the keyboard to the service.
     if (event.target === dialog || event.target.closest('[data-risk-close]')) { dialog.close(); return; }
     if (event.target.closest('[data-sg-back]')) { listTasks(dialog); return; }
-    // Anywhere on a task opens it, except its own controls. "Full details" is the button for keyboards.
-    const task = event.target.closest('.sg-task');
-    if (!task || (event.target.closest('a, button, input, label') && !event.target.closest('[data-sg-more]')) || getSelection().toString()) return;
-    readTask(dialog, task);
+    const more = event.target.closest('[data-sg-more]');   // The rest of the task stays plain text.
+    if (more) readTask(dialog, more.closest('.sg-task'));
   });
   $$('dialog', root).forEach(dialog => dialog.addEventListener('close', () => listTasks(dialog)));
   // A service's pop-up shows its list of tasks, or one task in full.
