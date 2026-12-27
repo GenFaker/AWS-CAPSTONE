@@ -1,0 +1,2 @@
+*.onnx binary
+data/embedding/vocab.txt text eol=lf

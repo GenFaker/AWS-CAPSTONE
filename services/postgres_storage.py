@@ -108,9 +108,19 @@ class PostgresWorkspace(PersistentWorkspace):
                 description TEXT NOT NULL DEFAULT '', text_content TEXT NOT NULL DEFAULT '',
                 extraction TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, uploaded_by TEXT,
                 created_at TEXT NOT NULL, data BYTEA NOT NULL)''')
+            connection.execute('''CREATE TABLE IF NOT EXISTS knowledge_sources (
+                source_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL,
+                passages INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0,
+                complete INTEGER NOT NULL DEFAULT 0, indexed_at TEXT NOT NULL)''')
+            connection.execute('''CREATE TABLE IF NOT EXISTS knowledge_passages (
+                id TEXT PRIMARY KEY, source_id TEXT NOT NULL, ordinal INTEGER NOT NULL, fingerprint TEXT NOT NULL,
+                locator TEXT NOT NULL, content TEXT NOT NULL, kind TEXT NOT NULL, url TEXT NOT NULL DEFAULT '',
+                services TEXT NOT NULL DEFAULT '', embedding BYTEA NOT NULL)''')
+            connection.execute('CREATE INDEX IF NOT EXISTS idx_passage_source ON knowledge_passages(source_id)')
             # Only this server reads the tables. Row Level Security with no policies, and no grants to
             # Supabase's browser roles, keeps them closed to its public Data API even if the schema is exposed.
-            for table in ('users', 'sessions', 'folders', 'assessments', 'reports', 'datasets'):
+            for table in ('users', 'sessions', 'folders', 'assessments', 'reports', 'datasets',
+                          'knowledge_sources', 'knowledge_passages'):
                 connection.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY')
             connection.execute('''DO $$ BEGIN
                 IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN

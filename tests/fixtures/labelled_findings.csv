@@ -1,0 +1,52 @@
+expected,description,category,cloud_provider
+s3_2,Publicly accessible S3 bucket exposing sensitive data.,Misconfiguration,AWS
+s3_2,AWS S3 bucket with misconfigured object ACL allowing data exposure.,Misconfiguration,AWS
+s3_2,S3 Block Public Access disabled at the account level.,Misconfiguration,AWS
+s3_1,S3 bucket policy grants s3:* to any AWS principal.,Access Control,AWS
+s3_1,Cross-account S3 bucket policy without a condition on the calling organization.,Access Control,AWS
+s3_3,S3 bucket storing customer uploads without KMS encryption.,Encryption,AWS
+s3_3,S3 bucket policy does not enforce HTTPS so objects travel in plain text.,Encryption,AWS
+s3_4,S3 bucket without server access logging or CloudTrail data events.,Logging,AWS
+s3_5,S3 bucket without versioning allows permanent deletion of objects.,Misconfiguration,AWS
+s3_5,S3 lifecycle rule deletes backups earlier than intended.,Misconfiguration,AWS
+rds_2,RDS instance publicly accessible from the internet.,Network,AWS
+rds_3,RDS database storage left unencrypted.,Encryption,AWS
+rds_3,RDS PostgreSQL connection without TLS.,Encryption,AWS
+rds_5,RDS automated backups disabled with zero retention days.,Resilience,AWS
+rds_4,RDS audit logs are not exported to CloudWatch.,Logging,AWS
+rds_1,RDS master user credentials shared by every application component.,Access Control,AWS
+dynamodb_1,DynamoDB table policy allowing dynamodb:* for all application roles.,Access Control,AWS
+dynamodb_3,DynamoDB table without point-in-time recovery.,Resilience,AWS
+ec2_5,EC2 instance still allowing IMDSv1 enabling credential theft through SSRF.,Misconfiguration,AWS
+ec2_5,EC2 launch template uses an outdated AMI with known vulnerabilities.,Patch Management,AWS
+ec2_3,Unencrypted EBS volume attached to an EC2 web server.,Encryption,AWS
+ec2_1,Hardcoded AWS access keys in EC2 user data.,Secrets,AWS
+ec2_1,EC2 instance profile with AdministratorAccess attached.,Access Control,AWS
+lambda_1,Lambda function with overly permissive execution role.,Access Control,AWS
+lambda_2,Lambda function URL with authentication type NONE.,Network,AWS
+lambda_3,Lambda environment variables containing plaintext database passwords.,Secrets,AWS
+lambda_5,Lambda function running on a deprecated Python runtime.,Misconfiguration,AWS
+apigateway_1,API Gateway endpoint without an authorizer.,Access Control,AWS
+apigateway_5,API Gateway stage without throttling enables denial of service.,Availability,AWS
+apigateway_4,API Gateway access logging disabled.,Logging,AWS
+route53_2,Dangling Route 53 record pointing to a deleted resource allows subdomain takeover.,DNS,AWS
+route53_3,Route 53 hosted zone without DNSSEC signing.,DNS,AWS
+cloudfront_2,CloudFront origin reachable directly because origin access control is missing.,Network,AWS
+cloudfront_3,CloudFront distribution allowing HTTP viewer connections.,Encryption,AWS
+cloudfront_4,CloudFront distribution without standard logging.,Logging,AWS
+iam_1,IAM user without MFA for console access.,Access Control,AWS
+iam_1,IAM policy with wildcard actions and resources enabling privilege escalation.,Access Control,AWS
+iam_3,IAM access keys not rotated for more than a year.,Secrets,AWS
+iam_2,IAM role trust policy allows any AWS account to assume the role.,Access Control,AWS
+acm_4,ACM certificate expired because renewal validation failed.,Encryption,AWS
+security_groups_2,Security group allows SSH from 0.0.0.0/0.,Network,AWS
+security_groups_2,Security group with unrestricted outbound traffic.,Network,AWS
+security_groups_5,Default security group still in use with permissive rules.,Network,AWS
+security_groups_4,VPC flow logs disabled so security group traffic cannot be reviewed.,Logging,AWS
+,EKS cluster API server endpoint open to the public.,Network,AWS
+,SQS queue policy allowing anonymous messages.,Access Control,AWS
+,Redshift cluster publicly accessible.,Network,AWS
+,SageMaker notebook with direct internet access.,Network,AWS
+,Azure Blob Storage container with anonymous read access.,Misconfiguration,Azure
+,GCP storage bucket publicly readable.,Misconfiguration,GCP
+,Oracle Object Storage bucket without encryption.,Encryption,Oracle
