@@ -16,6 +16,7 @@
 </head>
 <body class="home" data-auto-header>
   <header class="topbar" id="site-header"></header>
+  <main>
   <section class="hero hero-v2">
     <div class="container hero-center">
       <h1>Ship your website on AWS<br> with the gaps <em>already closed.</em></h1>
@@ -23,7 +24,7 @@
       <div class="row wrap hero-actions">
         <a class="btn btn-pill btn-white" href="/signup" data-guest>Start an assessment</a>
         <a class="btn btn-pill btn-white" href="/app" data-member hidden>Open my assessments</a>
-        <a class="btn btn-pill btn-glass" href="#how">See how it works</a>
+        <button type="button" class="btn btn-pill btn-glass" data-how-open aria-haspopup="dialog">See how it works</button>
       </div>
       <ul class="hero-facts">
         <li><strong>11</strong> AWS services</li>
@@ -45,14 +46,12 @@
       </figure>
     </div>
   </section>
+  </main>
 
-  <main>
-    <div class="container">
-      <section class="section how-v2" id="how">
-        <div class="how-head">
-          <h2>How it works</h2>
-          <p class="section-lead">Four stops from idea to advisory. The tour plays by itself, or pick a stop to look at it.</p>
-        </div>
+  <dialog class="risk-dialog how-dialog" data-how aria-labelledby="how-title">
+    <header><div class="grow"><h2 id="how-title">How it works</h2><p>Four stops from idea to advisory. The tour plays by itself, or pick a stop to look at it.</p></div>
+      <button type="button" class="btn btn-sm" data-how-close>Close</button></header>
+    <div class="how-v2 how-body">
         <div class="tour console" data-tour>
           <div class="tour-card">
             <div class="tour-card-inner">
@@ -101,14 +100,12 @@
             </div>
           </div>
         </div>
-      </section>
-
       <div class="tour-next">
         <p><strong>That's all it takes.</strong> A free account, about ten minutes of questions, and no AWS credentials needed.</p>
         <a class="btn btn-primary" href="/signup" data-guest>Start an assessment</a>
         <a class="btn btn-primary" href="/app" data-member hidden>Open my assessments</a>
       </div>
     </div>
-  </main>
+  </dialog>
 </body>
 </html>
