@@ -104,8 +104,8 @@ def test_active_datasets_feed_new_advisories(admin_client, client, application):
     assert "Block Public Access" in notes[0]["excerpt"]
     assert not any("printers" in note["excerpt"] for note in notes)
     text_export = client.get(f"/api/reports/{result['handle']}/export?format=txt").text
-    assert "Block Public Access" in text_export and "From dataset" not in text_export
-    assert any(line.startswith(("Also check: ", "Good to know: ")) for line in text_export.splitlines())
+    assert any(line.strip().startswith("Supporting knowledge: K1, S3 findings.md, Passage 1: ") for line in text_export.splitlines())
+    assert "Also check: " not in text_export    # The passage is listed once, as evidence.
     assert "Block Public Access" in client.get(f"/api/reports/{result['handle']}/export").text
 
 

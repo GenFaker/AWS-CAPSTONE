@@ -11,9 +11,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import defaultdict, deque
+from datetime import datetime, timezone
 from pathlib import Path
 import socket
 import time
+import weakref
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
@@ -28,13 +30,17 @@ from models.accounts import (
     AdminAssessmentCreate, AdminAssessmentUpdate, AdminDatasetUpdate, AdminFolderCreate, AdminFolderUpdate,
     AdminUnlockIn, AdminUserCreate, AdminUserUpdate, LoginIn, PasswordIn, ProfileIn, SignupIn,
 )
-from models.domain import AssessmentRequest, AssessmentResult, AssessmentScope, ProviderSettings, ServiceRecommendation
+from models.domain import (Answer, AssessmentRequest, AssessmentResult, AssessmentScope, Evidence, ExpertReview, ExplainRequest,
+                           ProviderSettings, ReviewRequest)
 from models.workspace import AssessmentCreate, AssessmentMove, AssessmentUpdate, FolderCreate, FolderRemoval, FolderRename
 from services.accounts import ADMIN_UNLOCK_MINUTES, SESSION_DAYS, Accounts
 from services.config import Settings, load_dotenv
 from services.datasets import MAX_DATASET_BYTES, Datasets
+from services.embeddings import EmbeddingUnavailable
 from services.evaluator import KnowledgeBase, RuleEvaluator
-from services.llm_client import DEFAULT_MODELS, enrich_report
+from services.explain import explain_service, offline_explanations
+from services.knowledge import BUILT_IN, KnowledgeIndex, notes_from
+from services.llm_client import ProviderError, model_name
 from services.report import AdvisoryReport
 from services.storage import PersistentWorkspace, StorageConflict, StorageError, StorageNotFound, _identifier
 
@@ -44,6 +50,27 @@ FINISHED = "This assessment is finished and its advisory is saved. Start a new a
 MAX_BODY_BYTES = 256 * 1024  # Fits 20,000-character notes, including escaped Unicode.
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+
+
+OFFLINE_NOTICE = "Explanations come from the rules and the retrieved dataset passages. No information was sent to an AI service."
+SEARCH_OFFLINE_NOTICE = ("Dataset search was unavailable when this advisory was made, so findings have no retrieved evidence. "
+                         "The results and recommended actions are unaffected.")
+
+
+def add_knowledge(result: AssessmentResult, knowledge: KnowledgeIndex, datasets: Datasets, kb: KnowledgeBase) -> AssessmentResult:
+    """Attach retrieved evidence and rule-based explanations to a finished result. Runs in a worker thread.
+
+    Only new datasets are indexed here, and only for a moment: anything larger is indexed at upload.
+    """
+    try:
+        knowledge.refresh(seconds=20)
+        evidence = knowledge.retrieve(result)
+        result = result.model_copy(update={"finding_evidence": evidence, "dataset_notes": notes_from(result, evidence),
+                                           "provider_notice": OFFLINE_NOTICE})
+    except EmbeddingUnavailable as error:
+        print(f"Knowledge search is unavailable: {error.__cause__ or error}", flush=True)
+        result = datasets.attach_notes(result).model_copy(update={"provider_notice": SEARCH_OFFLINE_NOTICE})
+    return result.model_copy(update={"finding_explanations": offline_explanations(result, kb), "ai_explanations": {}})
 
 
 def harden(response: Response) -> Response:
@@ -94,6 +121,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
         workspace = PersistentWorkspace(settings.data_dir)
     accounts = Accounts(workspace)
     datasets = Datasets(workspace)
+    knowledge_index = KnowledgeIndex(workspace, kb)
     if settings.admin_email and settings.admin_password:
         if accounts.ensure_admin(settings.admin_email, settings.admin_password) is None:
             print(f"ADMIN_EMAIL {settings.admin_email} belongs to a customer account and ADMIN_PASSWORD "
@@ -104,7 +132,10 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     except ValueError as error:
         raise RuntimeError("AI_MODEL contains unsupported characters.") from error
     generation_lock = asyncio.Semaphore(2)
+    ai_requests = asyncio.Semaphore(4)
+    explaining: weakref.WeakValueDictionary[tuple[str, str], asyncio.Lock] = weakref.WeakValueDictionary()
     limiter = LoginLimiter()
+    explain_limiter = LoginLimiter(limit=60)    # AI requests cost money: about five full advisories per user per window.
     cookie_name = "__Host-session" if settings.cookie_secure else "session"
 
     app = FastAPI(title="AWS Web Advisory", docs_url=None, redoc_url=None, openapi_url=None)
@@ -113,6 +144,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     app.state.workspace = workspace
     app.state.accounts = accounts
     app.state.datasets = datasets
+    app.state.knowledge_index = knowledge_index
     app.state.limiter = limiter
 
     # Request guard -----------------------------------------------------------
@@ -392,9 +424,9 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             result = RuleEvaluator(kb).evaluate(payload.title.strip(), payload.answers, scope)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from None
-        result = datasets.attach_notes(result)
         async with generation_lock:
-            result = await enrich_report(result, ai)
+            result = await asyncio.to_thread(add_knowledge, result, knowledge_index, datasets, kb)
+        result.provider_requested = ai.provider
         # No await between this check and the save, so two requests cannot both finish it.
         ensure_open(workspace.get_assessment(payload.assessment_id))
         snapshot = workspace.save_report(payload.assessment_id, result, payload.revision)
@@ -405,7 +437,40 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     async def get_report(report_id: str, user: dict = Depends(require_user)) -> dict:
         meta = own_report(user, report_id)
         result = workspace.get_report(report_id)
-        return {"report": result.model_dump(mode="json"), "handle": report_id, "assessment_id": meta["assessment_id"]}
+        return {"report": result.model_dump(mode="json"), "handle": report_id, "assessment_id": meta["assessment_id"],
+                "ai_enabled": ai.provider != "mock", "can_review": user["role"] == "admin"}
+
+    @api.post("/reports/{report_id}/explain")
+    async def explain(report_id: str, payload: ExplainRequest, user: dict = Depends(require_user)) -> dict:
+        """Write AI explanations for one service's findings and save them with the advisory."""
+        own_report(user, report_id)
+        if ai.provider == "mock":
+            raise HTTPException(status_code=409, detail="No AI provider is set up on this site.")
+        lock = explaining.setdefault((report_id, payload.service_id), asyncio.Lock())
+        async with lock, ai_requests:
+            result = workspace.get_report(report_id)   # Read inside the lock, so a second tab reuses the first one's text.
+            if explain_limiter.blocked(user["id"]):
+                raise HTTPException(status_code=429, detail="Too many AI requests. Wait 15 minutes and try again.")
+            try:
+                explained = await explain_service(result, payload.service_id, ai, kb, retry=payload.retry)
+            except ProviderError as error:
+                explain_limiter.fail(user["id"])
+                raise HTTPException(status_code=502, detail=str(error)) from None
+            if explained:
+                explain_limiter.fail(user["id"])
+
+                def save(saved: AssessmentResult) -> None:
+                    for risk_id, explanation in explained.items():
+                        if saved.finding_explanations[risk_id].generator == "offline":   # Never replace text already written or reviewed.
+                            saved.finding_explanations[risk_id] = explanation
+                    if any(item.generator == ai.provider for item in saved.finding_explanations.values()):
+                        saved.provider_used = ai.provider
+                        saved.provider_notice = (f"Findings marked as AI were explained by {ai.provider.title()} from the retrieved passages. AI text is "
+                                                 "not reviewed by an expert unless it says so. The rule engine alone sets services, statuses, "
+                                                 "priorities, actions and references.")
+                result = workspace.update_report(report_id, save)
+        return {"explanations": {key: value.model_dump(mode="json") for key, value in result.finding_explanations.items()},
+                "provider_notice": result.provider_notice}
 
     @api.get("/reports/{report_id}/export")
     async def export(report_id: str, format: str = "md", user: dict = Depends(require_user)) -> Response:
@@ -430,7 +495,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     admin = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin_unlocked)])
 
     def ai_status() -> dict:
-        return {"provider": ai.provider, "model": ai.model or DEFAULT_MODELS[ai.provider],
+        return {"provider": ai.provider, "model": model_name(ai),
                 "configured_provider": settings.ai_provider,
                 "missing_key": settings.ai_provider != "mock" and not settings.ai_api_key}
 
@@ -441,14 +506,24 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
 
     @admin.post("/ai-test")
     async def ai_test() -> dict:
-        sample = AssessmentResult(id="connection-test", title="Connection test", knowledge_base_version="test",
-                                  answers={}, summary="Synthetic test only",
-                                  recommendations=[ServiceRecommendation(service_id="s3", name="Amazon S3",
-                                                   category="storage", reason="Website files require object storage.")])
-        async with generation_lock:
-            result = await enrich_report(sample, ai)
-        return {"ok": ai.provider == "mock" or result.provider_used == ai.provider,
-                **ai_status(), "message": result.provider_notice}
+        """Explain one made-up finding with the real prompt and checks. Nothing from a real advisory is sent."""
+        if ai.provider == "mock":
+            return {"ok": True, **ai_status(), "message": OFFLINE_NOTICE}
+        scope = AssessmentScope(mode="single", service_id="s3")
+        sample = RuleEvaluator(kb).evaluate("Connection test", {q.id: Answer.NO if q.kind == "control" else Answer.YES for q in kb.scope_questions(scope)}, scope)
+        sample.recommendations[0].risks = [risk for risk in sample.recommendations[0].risks if risk.dimension == "Network Security"]
+        risk = sample.recommendations[0].risks[0]
+        guidance = next(q.help for q in kb.questions if q.id == risk.source_question_id)
+        sample.finding_evidence = {risk.id: [Evidence(ref="K1", source_type="knowledge_base", source="Advisory rule matrix", source_id=BUILT_IN,
+                                                      passage_id="test", locator="Checklist guidance", excerpt=guidance, similarity=1)]}
+        sample.finding_explanations = offline_explanations(sample, kb)
+        try:
+            async with generation_lock:
+                explained = await explain_service(sample, "s3", ai, kb)
+        except ProviderError as error:
+            return {"ok": False, **ai_status(), "message": str(error)}
+        notice = explained[risk.id].notice
+        return {"ok": not notice, **ai_status(), "message": notice or f"{ai.provider.title()} answered, and its explanation passed the grounding checks."}
 
     @admin.get("/users")
     async def admin_users() -> list[dict]:
@@ -539,9 +614,36 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             raise StorageNotFound("Report not found.")
         return {"deleted": True}
 
+    @admin.put("/reports/{report_id}/reviews/{risk_id}")
+    async def admin_review_explanation(report_id: str, risk_id: str, payload: ReviewRequest, current: dict = Depends(require_admin)) -> dict:
+        """Record or withdraw an expert review of one AI explanation. The text and the finding stay as they are."""
+        def change(saved: AssessmentResult) -> None:
+            explanation = saved.finding_explanations.get(risk_id)
+            if explanation is None or explanation.generator == "offline":
+                raise StorageNotFound("There is no AI explanation to review.")
+            explanation.review = ExpertReview(reviewer=current["name"], reviewed_at=datetime.now(timezone.utc)) if payload.reviewed else None
+        result = workspace.update_report(report_id, change)
+        return {"explanation": result.finding_explanations[risk_id].model_dump(mode="json")}
+
+    def with_index(rows: list[dict]) -> list[dict]:
+        status = knowledge_index.status()
+        return [{**row, "index": status.get(row["id"])} for row in rows]
+
     @admin.get("/datasets")
     async def admin_datasets() -> list[dict]:
-        return datasets.list()
+        return with_index(datasets.list())
+
+    @admin.post("/knowledge/index")
+    async def admin_index(source: str | None = None) -> dict:
+        """Index what is new, or rebuild one dataset (`source`) or everything (`source=all`).
+
+        Stops after 60 seconds with done=false; calling again without `source` carries on.
+        """
+        try:
+            done = await asyncio.to_thread(knowledge_index.refresh, 60, source)
+        except EmbeddingUnavailable:
+            raise HTTPException(status_code=503, detail="The embedding model could not run on this server. Advisories use word matching until it can.") from None
+        return {"done": done, "sources": knowledge_index.status()}
 
     @admin.post("/datasets", status_code=201)
     async def admin_upload_dataset(request: Request, current: dict = Depends(require_admin)) -> dict:

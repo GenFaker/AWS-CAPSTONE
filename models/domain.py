@@ -89,6 +89,42 @@ class DatasetNote(DomainModel):
     def _plain(cls, value: str) -> str:
         return plain_note(value)
 
+class Evidence(DomainModel):
+    """One passage retrieved for one finding, traceable to the file and place it came from."""
+    ref: str = Field(pattern=r"^K\d{1,2}$")                 # How explanations cite it, for example K1.
+    source_type: Literal["dataset", "knowledge_base"]
+    source: str = Field(max_length=200)                     # File name, or the built-in rule matrix.
+    source_id: str = Field(max_length=64)
+    passage_id: str = Field(max_length=64)
+    locator: str = Field(max_length=200)                    # Record, row, page or section.
+    excerpt: str = Field(max_length=1200)
+    url: str = Field(default="", max_length=500)
+    kind: Literal["tip", "finding"] = "tip"
+    similarity: float
+
+class ExplanationPart(DomainModel):
+    """Text plus what it rests on: RULE (rule matrix), ANSWER (checklist response), or evidence refs."""
+    text: str = Field(max_length=1500)
+    sources: list[str] = Field(default_factory=list, max_length=10)
+
+class ExpertReview(DomainModel):
+    reviewer: str = Field(max_length=200)
+    reviewed_at: datetime
+
+class FindingExplanation(DomainModel):
+    """Supplemental text about one finding. It has no field that could restate or change a rule result."""
+    why_it_matters: ExplanationPart
+    assessment_link: ExplanationPart
+    consequences: ExplanationPart
+    action_guidance: ExplanationPart
+    evidence_level: Literal["dataset", "rules_only", "none"]
+    limitation: str = Field(default="", max_length=600)     # Written by the server, never by the AI.
+    generator: Literal["offline", "claude", "groq"] = "offline"
+    model: str = Field(default="", max_length=120)
+    generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    notice: str = Field(default="", max_length=400)         # Why AI text was refused for this finding, if it was.
+    review: ExpertReview | None = None
+
 class AssessmentScope(DomainModel):
     """Explicit assessment coverage; skipped requirements are never answers."""
     mode: Literal["full", "partial", "single"] = "full"
@@ -115,6 +151,9 @@ class AssessmentResult(DomainModel):
     assessed_categories: list[str] = Field(default_factory=list)
     excluded_categories: list[str] = Field(default_factory=list)
     dataset_notes: dict[str, list[DatasetNote]] = Field(default_factory=dict)
+    # Both are keyed by risk ID. Advisories saved before these existed keep ai_explanations instead.
+    finding_evidence: dict[str, list[Evidence]] = Field(default_factory=dict)
+    finding_explanations: dict[str, FindingExplanation] = Field(default_factory=dict)
 
     @field_validator("dataset_notes")
     @classmethod
@@ -127,6 +166,14 @@ class ProviderSettings(DomainModel):
     provider: Literal["mock", "groq", "claude"] = "mock"
     api_key: str = Field(default="", max_length=512, repr=False)
     model: str = Field(default="", max_length=120, pattern=r"^[a-zA-Z0-9_.:/-]*$")
+
+class ExplainRequest(DomainModel):
+    """Ask for AI explanations of one service's findings in a saved advisory."""
+    service_id: str = Field(min_length=1, max_length=64)
+    retry: bool = False
+
+class ReviewRequest(DomainModel):
+    reviewed: bool
 
 class AssessmentRequest(DomainModel):
     """Generate an advisory for a saved assessment. AI settings come from the server."""

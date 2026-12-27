@@ -11,7 +11,7 @@ import re
 import unicodedata
 from urllib.parse import quote, urlsplit
 
-from models.domain import AssessmentResult, RiskEntry
+from models.domain import AssessmentResult, Evidence, ExplanationPart, FindingExplanation, RiskEntry
 
 
 _STATUS_LABELS: dict[str, str] = {
@@ -49,6 +49,28 @@ def _inline(value: object) -> str:
 def _note_label(note) -> str:
     """Known misconfigurations from structured datasets read as things to watch for; prose reads as advice."""
     return "Watch for" if note.kind == "finding" else "Also check"
+
+
+_PARTS = (("Why this finding matters", "why_it_matters"), ("How your answers relate to the risk", "assessment_link"),
+          ("Potential consequences", "consequences"), ("How to approach the action", "action_guidance"))
+_SOURCE_NAMES = {"RULE": "assessment rule", "ANSWER": "your answer"}
+
+
+def explanation_label(explanation: FindingExplanation) -> str:
+    """Who wrote an explanation and whether an expert has reviewed it."""
+    if explanation.generator == "offline":
+        return "Explanation (assembled from the rules and datasets, not written by AI)"
+    if explanation.review:
+        return f"AI explanation (reviewed by {explanation.review.reviewer} on {explanation.review.reviewed_at:%Y-%m-%d})"
+    return "AI explanation (not reviewed by an expert)"
+
+
+def _part(part: ExplanationPart) -> str:
+    return f"{part.text} (Based on: {', '.join(_SOURCE_NAMES.get(source, source) for source in part.sources)})"
+
+
+def _source(item: Evidence) -> str:
+    return f"{item.ref}, {item.source}, {item.locator}: {item.excerpt}"
 
 
 def _plain(value: object) -> str:
@@ -239,7 +261,15 @@ class AdvisoryReport:
             if service.risks:
                 for risk in service.risks:
                     block = self._markdown_risk(risk)
-                    tips = [f"- **{_note_label(note)}:** {_inline(note.excerpt)}" for note in notes if note.risk_id == risk.id]
+                    explanation = result.finding_explanations.get(risk.id)
+                    if explanation:
+                        details = [f"- **{_inline(explanation_label(explanation))}**"]
+                        details += [f"  - **{name}:** {_inline(_part(getattr(explanation, field)))}" for name, field in _PARTS]
+                        details += [f"  - **Evidence limit:** {_inline(explanation.limitation)}"] if explanation.limitation else []
+                        details += [f"  - **Supporting knowledge:** {_inline(_source(item))}"
+                                    for item in result.finding_evidence.get(risk.id, [])]
+                        block[-1:-1] = details
+                    tips = [] if result.finding_evidence.get(risk.id) else [f"- **{_note_label(note)}:** {_inline(note.excerpt)}" for note in notes if note.risk_id == risk.id]
                     lines.extend(block[:-1] + tips + block[-1:])
             else:
                 lines.extend(["No technical risk entries were returned. This is not a finding that the service is secure.", ""])
@@ -325,7 +355,15 @@ class AdvisoryReport:
                     lines.append("  Mapping unavailable; requires expert review.")
                 url = _documentation_url(risk.aws_doc_url) or "Documentation URL unavailable; verify with an AWS expert"
                 lines.append(f"AWS documentation reference: {url}")
-                lines.extend(f"{_note_label(note)}: {_plain(note.excerpt)}" for note in notes if note.risk_id == risk.id)
+                found = result.finding_explanations.get(risk.id)
+                if found:
+                    lines.append(f"{_plain(explanation_label(found))}:")
+                    lines.extend(f"  {name}: {_plain(_part(getattr(found, field)))}" for name, field in _PARTS)
+                    if found.limitation:
+                        lines.append(f"  Evidence limit: {_plain(found.limitation)}")
+                    lines.extend(f"  Supporting knowledge: {_plain(_source(item))}" for item in result.finding_evidence.get(risk.id, []))
+                if not result.finding_evidence.get(risk.id):
+                    lines.extend(f"{_note_label(note)}: {_plain(note.excerpt)}" for note in notes if note.risk_id == risk.id)
             if not service.risks:
                 lines.append("No risk entries returned; this is not a finding that the service is secure.")
         lines.extend(["", "ASSESSMENT LIMITATIONS AND UNCERTAINTY"])

@@ -14,6 +14,26 @@ def test_postgres_persistence_and_cascade():
     assert workspace.get_assessment(record['id']) is None
 
 
+@pytest.mark.skipif(not os.environ.get('BALLAN_TEST_DATABASE_URL'),reason='No disposable PostgreSQL test database configured')
+def test_postgres_knowledge_index_roundtrip():
+    from models.domain import Answer, AssessmentScope
+    from services.datasets import Datasets
+    from services.evaluator import KnowledgeBase, RuleEvaluator
+    from services.knowledge import KnowledgeIndex
+    workspace, kb = PostgresWorkspace(os.environ['BALLAN_TEST_DATABASE_URL']), KnowledgeBase()
+    datasets = Datasets(workspace)
+    dataset = datasets.add('notes.md', b'Amazon S3 buckets left public through ACLs expose website uploads. Keep Block Public Access on.')
+    try:
+        assert KnowledgeIndex(workspace, kb).refresh()
+        index = KnowledgeIndex(workspace, kb)
+        assert index.pending() == []
+        scope = AssessmentScope(mode='single', service_id='s3')
+        result = RuleEvaluator(kb).evaluate('Test', {q.id: Answer.NO for q in kb.scope_questions(scope)}, scope)
+        assert index.retrieve(result)['s3_2'][0].source_id == dataset['id']
+    finally:
+        datasets.delete(dataset['id'])
+
+
 class _FakeConnection:
     def __init__(self, log):
         self.log = log
@@ -48,6 +68,6 @@ def test_postgres_connection_is_pooler_safe_and_locks_tables(monkeypatch):
     monkeypatch.setattr(psycopg, "connect", fake_connect)
     PostgresWorkspace("postgresql://user:secret@pooler.example.com:6543/postgres")
     assert calls and all(kwargs["prepare_threshold"] is None for kwargs in calls)
-    for table in ("users", "sessions", "folders", "assessments", "reports", "datasets"):
+    for table in ("users", "sessions", "folders", "assessments", "reports", "datasets", "knowledge_sources", "knowledge_passages"):
         assert f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY" in log
     assert any("REVOKE ALL ON ALL TABLES IN SCHEMA aws_ballan FROM anon" in statement for statement in log)
