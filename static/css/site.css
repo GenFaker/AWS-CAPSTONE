@@ -2484,7 +2484,7 @@ body .station .stop { background: rgba(18, 22, 24, .72); }
 body .station.current .stop { background: #fff; }
 body .station::before { background: rgba(255, 255, 255, .32); }
 body .page-head .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger), body .details-head .btn { background: rgba(18, 22, 24, .72); }
-/* Loose lines of text get their own smoky strip, because the sun's characters scroll behind them */
+/* Loose lines of text get their own smoky strip, so they stay easy to read over the sky */
 body:not(.auth-page) .footer { background: transparent; border-top-color: rgba(255, 255, 255, .22); }
 body #view > p, body .stack > p, body .editor-head > p, body .save-state, body .stack > .details-head .details-title, body .stack > .details-title {
   width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 12px; background: rgba(18, 21, 23, .72); color: #eef2f4;
