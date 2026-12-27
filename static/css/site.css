@@ -1089,8 +1089,8 @@ main.container > a:first-child, #view > a:first-of-type { display: inline-block;
    =================================================================================== */
 :root {
   --r: 10px; --r-sm: 6px; --rail: 92px;
-  --bg: #1d2429; --surface: #28313a; --sunken: #212930; --panel-head: #2e3840;
-  --border: #3b4750; --border-strong: #55636f; --text: #f1f4f7; --muted: #c6cfd8; --faint: #adb8c3;
+  --bg: #1b1d22; --surface: #2a2f31; --sunken: #222628; --panel-head: #303638;
+  --border: #454c4f; --border-strong: #626b6f; --text: #f1f4f7; --muted: #c6cfd8; --faint: #adb8c3;
 }
 body { background-color: var(--bg); background-image: radial-gradient(ellipse 60% 45% at 40% -10%, rgba(255,153,0, .07), transparent 70%), radial-gradient(ellipse 50% 40% at 100% 100%, rgba(56, 189, 248, .05), transparent 70%); background-size: auto; }
 body::before { opacity: .12; }
@@ -1649,7 +1649,6 @@ h1, h2, .page-head h1 { letter-spacing: -.03em; font-weight: 600; }
 
 /* ASCII backdrop: fills the inner panel, behind everything */
 .ascii-bg { position: fixed; z-index: -1; pointer-events: none; top: var(--gap); right: var(--gap); bottom: var(--gap); left: var(--rail); width: calc(100% - var(--rail) - var(--gap)); height: calc(100% - var(--gap) * 2); border-radius: var(--canvas-r); }
-.ascii-sky { opacity: .55; }
 @media (max-width: 720px) { .ascii-bg { left: var(--gap); bottom: 68px; width: calc(100% - var(--gap) * 2); height: calc(100% - var(--gap) - 68px); } }
 
 /* Entrances: rise out of a soft blur */
@@ -1714,7 +1713,7 @@ main, .footer { position: relative; z-index: 1; }
 /* Outer shell to match the glass + ASCII look: pure black, a tight 4px frame, a softer
    18px panel corner and a faint hairline. The orange ambient glow and rail traces are off,
    so the only texture on screen is the ASCII inside the panel. */
-:root { --shell: #161c20; --gap: 4px; --canvas-r: 18px; }
+:root { --shell: #0b0d0f; --gap: 4px; --canvas-r: 18px; }
 html, .topbar.rail, .topbar.rail.scrolled, .topbar.rail.tucked { background: var(--shell); }
 html::before { content: none; animation: none; }
 .topbar.rail::after { content: none; animation: none; }
@@ -2090,7 +2089,6 @@ td.actions .btn + .btn { margin-left: 6px; }
   --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 0 0 1px rgba(255, 255, 255, .02), 0 24px 60px -30px rgba(0, 0, 0, .65);
   --glass-blur: blur(22px) saturate(150%);
 }
-.ascii-sky { opacity: .85; }
 
 body .card, body .card.service, body .sg-nav, body .sg-step-head, body .sg-service, body .route, body .stat, body .stats > *,
 body .stack > details.answers, body .svc-list > .card.service, body details.card.clarify, body .tabs, body .table-wrap,
@@ -2127,20 +2125,16 @@ body dialog, body .menu-panel { background: linear-gradient(180deg, rgba(70, 84,
 /* Auth card: warmer dark glass like the reference sign-up card */
 body.auth-page .narrow { background: linear-gradient(180deg, rgba(40, 38, 36, .72), rgba(22, 21, 20, .78)); border: 1px solid rgba(255, 255, 255, .1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 30px 80px -20px rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%); }
 body.auth-page input:not([type="checkbox"]) { background-color: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .28); }
-/* A muted sky behind the app pages so the glass has colour to blur (like the reference) */
-body:not(.auth-page) .ascii-bg.ascii-sky { opacity: 1; background:
-  radial-gradient(120% 70% at 70% 0%, rgba(120, 150, 152, .2), transparent 60%),
-  radial-gradient(90% 60% at 10% 30%, rgba(90, 112, 118, .2), transparent 65%),
-  radial-gradient(80% 50% at 85% 85%, rgba(150, 128, 104, .16), transparent 70%),
-  linear-gradient(180deg, #333f45 0%, #2b363b 45%, #252e33 100%); }
+/* Content pages: the log in page's dusk scene in deeper tones, so light text on the open sky stays readable */
+body:not(.auth-page) .ascii-bg { background: linear-gradient(180deg, #3a505b 0%, #4f6670 38%, #74654f 62%, #473f38 82%, #1b1d22 100%); }
 /* The step-guide teaser keeps its rainbow edge over a glass fill */
 body .guide-card, body .home .tour-next { border: 1.5px solid transparent; background: linear-gradient(180deg, rgba(34, 44, 46, .88), rgba(18, 24, 26, .9)) padding-box, var(--rainbow) border-box; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
-body .guide-card, body .home .tour-next { background: linear-gradient(#28313a, #28313a) padding-box, var(--rainbow) border-box; }
+body .guide-card, body .home .tour-next { background: linear-gradient(#262b2d, #262b2d) padding-box, var(--rainbow) border-box; }
 
 .hero, .hero-v2 { position: relative; z-index: 1; }
 body .hero .btn-white, body .hero .btn-primary, body .hero-v2 .btn-white { background: #fff; border-color: #fff; color: #0b0b0b; -webkit-backdrop-filter: none; backdrop-filter: none; }
 body .hero .btn-white:hover, body .hero-v2 .btn-white:hover { background: #fff; color: #0b0b0b; box-shadow: 0 8px 24px rgba(255, 255, 255, .16); }
-body.auth-page .narrow { background: linear-gradient(180deg, rgba(58, 55, 52, .93), rgba(46, 44, 42, .95)); }
+body.auth-page .narrow { background: linear-gradient(180deg, rgba(30, 36, 38, .8), rgba(32, 29, 26, .88)); }
 
 /* "Things to clarify" toggle: show only one label at a time, same pill as the service Show/Hide */
 body details.card.clarify .clarify-open { width: 76px; justify-content: center; gap: 0; }
@@ -2239,20 +2233,20 @@ body .how-v2 .tour .mock-folder, body .how-v2 .tour .mock-ask, body .how-v2 .tou
 body .hero-v2 .hero-facts { background: rgba(255, 255, 255, .025); border-color: rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
 /* Soft dark-grey see-through glass for the console, tour preview and facts pill */
 body .hero-v2 .glass-console, body .how-v2 .tour .tour-window, body .how-v2 .tour.console .tour-window, body .hero-v2 .hero-facts {
-  background: rgba(32, 40, 46, .78); border-color: rgba(255, 255, 255, .17);
-  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  background: var(--glass); border-color: var(--glass-line);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 60px -30px rgba(0, 0, 0, .6);
 }
 body .glass-console .console-bar, body .how-v2 .tour .console-bar { background: rgba(0, 0, 0, .16); }
 body .how-v2 .tour .mock-folder, body .how-v2 .tour .mock-ask, body .how-v2 .tour .mock-tally, body .how-v2 .tour .m-step, body .how-v2 .tour .m-svcs span, body .how-v2 .tour .m-tasks span { background: rgba(0, 0, 0, .2); }
 
-/* ===== Soft dark-grey see-through glass across the app pages (light enough to read on) ===== */
+/* ===== Smoky see-through glass across the app pages (matches the log in card) ===== */
 :root {
-  --glass: rgba(32, 40, 46, .8);
-  --glass-open: rgba(36, 44, 51, .92);
+  --glass: linear-gradient(180deg, rgba(30, 36, 38, .78), rgba(32, 29, 26, .84));
+  --glass-open: linear-gradient(180deg, rgba(30, 36, 38, .86), rgba(32, 29, 26, .9));
   --glass-line: rgba(255, 255, 255, .17);
   --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 60px -30px rgba(0, 0, 0, .6);
-  --glass-blur: blur(3px);
+  --glass-blur: blur(18px) saturate(140%);
 }
 body .card-head, body .sg-progress, body .sg-service h3, body .card > header { background: rgba(255, 255, 255, .035); }
 body table thead th, body .table thead th, body thead tr { background: rgba(0, 0, 0, .16); }
@@ -2260,8 +2254,8 @@ body .folder-list a[aria-current="true"] { background: rgba(255, 255, 255, .07);
 body .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger) { background: rgba(0, 0, 0, .2); border-color: rgba(255, 255, 255, .16); }
 body .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger):hover { background: rgba(255, 255, 255, .1); }
 body .svc-list > .card.service > .card-head .svc-min, body details.card.clarify .clarify-open { background: rgba(0, 0, 0, .2); border-color: rgba(255, 255, 255, .16); }
-body .guide-card { background: linear-gradient(#28313a, #28313a) padding-box, var(--rainbow) border-box; }
-body dialog, body .menu-panel { background: rgba(38, 46, 53, .97); }
+body .guide-card { background: linear-gradient(#262b2d, #262b2d) padding-box, var(--rainbow) border-box; }
+body dialog, body .menu-panel { background: linear-gradient(180deg, rgba(38, 45, 47, .96), rgba(38, 35, 32, .97)); }
 
 /* Route (1-4 steps): no box, just the circles and the line */
 body .route { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-left: 0; padding-right: 0; }
@@ -2382,7 +2376,7 @@ body .footer-brand .logo { width: 36px; height: 14px; }
 body .tour-burst-mark { width: 96px; height: 38px; }
 
 /* "Your path" card: same plain dark fill as "That's all it takes" (no ray burst); the logo stays */
-body .home .tour-card .tour-card-inner, body .tour-card .tour-card-inner { background: #28313a; }
+body .home .tour-card .tour-card-inner, body .tour-card .tour-card-inner { background: #262b2d; }
 body .tour-card .tour-burst { display: none; }
 
 body .rail .brand .logo { width: 34px; height: 14px; }
@@ -2400,7 +2394,7 @@ body .tour-burst-mark { width: 76px; height: 49px; }
     left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); top: auto;
     width: min(calc(100% - 24px), 360px); height: 54px; translate: -50% 0; transform: none;
     border-radius: 20px; border: 1px solid rgba(255, 255, 255, .12);
-    background: rgba(32, 40, 46, .88); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    background: rgba(24, 28, 30, .86); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 12px 32px -12px rgba(0, 0, 0, .7);
   }
   body .rail .topbar-inner { height: 100%; padding: 0 6px; align-items: center; }
@@ -2479,3 +2473,20 @@ body:has(.risk-dialog[open]) { overflow: hidden; }
   .risk-dialog > header:has([data-sg-back]:not([hidden])) .grow { order: 3; flex: 1 0 100%; }
   .risk-slot .risk-body { padding-left: 16px; padding-right: 16px; }
 }
+
+/* ===== Text and controls that sit directly on the sky, outside any card ===== */
+.page-head, .route, .details-title, .footer, .how-head, .hero-v2, #view > a, #view > p, .stack > p { text-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 0 12px rgba(0, 0, 0, .35); }
+.page-head .btn, .page-head select, .hero-v2 .btn, .hero-v2 .glass-console, .hero-v2 h1 em, .stop { text-shadow: none; }
+body .page-head p, body .station-label, body .station-note, body .station small, body .station .here, body .how-head .section-lead, body .hero-v2 .hero-sub,
+body .footer, body .footer span, body #view > p, body .stack > p { color: rgba(255, 255, 255, .92); }
+body .station .stop { background: rgba(18, 22, 24, .72); }
+body .station.current .stop { background: #fff; }
+body .station::before { background: rgba(255, 255, 255, .32); }
+body .page-head .btn:not(.btn-primary):not(.btn-white):not(.btn-danger):not(.danger), body .details-head .btn { background: rgba(18, 22, 24, .72); }
+/* Loose lines of text get their own smoky strip, because the hills' characters scroll behind them */
+body:not(.auth-page) .footer { background: rgba(18, 21, 23, .82); }
+body #view > p, body .stack > p, body .editor-head > p, body .save-state, body .stack > .details-head .details-title, body .stack > .details-title {
+  width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 12px; background: rgba(18, 21, 23, .72); color: #eef2f4;
+}
+body #view > a:not(.btn), body .editor-head > a:not(.btn) { display: inline-block; padding: 6px 12px; border-radius: 10px; background: rgba(18, 21, 23, .72); color: #fff; }
+body .editor-head .btn-danger { background: rgba(58, 24, 27, .85); }

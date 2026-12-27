@@ -1,13 +1,13 @@
-/* Live ASCII texture behind the page. The source is a slow, procedurally generated light
-   field (no video or image), sampled per character cell and drawn as glyphs:
-   "dusk" on the log in and sign-up pages, a faint "sky" texture everywhere else. */
+/* Live ASCII landscape behind every page: a dusk sky over dark hills. The source is a slow,
+   procedurally generated light field (no video or image), sampled per character cell and
+   drawn as glyphs. Pages with content draw the glyphs softer, so text on it stays readable. */
 'use strict';
 
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const mode = document.body.classList.contains('auth-page') ? 'dusk' : 'sky';
+  const soft = !document.body.classList.contains('auth-page');
   const canvas = document.createElement('canvas');
-  canvas.className = `ascii-bg ascii-${mode}`;
+  canvas.className = 'ascii-bg';
   canvas.setAttribute('aria-hidden', 'true');
   document.body.prepend(canvas);
   const ctx = canvas.getContext('2d');
@@ -36,7 +36,7 @@
     const sun = Math.max(0, 1 - sunD * 2.4);
     const horizon = smooth(.35, 1, v);
     let L = .22 + .45 * band + .5 * sun * sun + .12 * (1 - horizon);
-    if (mode === 'dusk') L = L * .95 - .18 * horizon * (1 - sun);
+    L = L * .95 - .18 * horizon * (1 - sun);
     const warm = 60 * sun + 22 * band * (1 - v) - 10 * horizon;
     return [Math.min(1, Math.max(0, L)), warm];
   };
@@ -53,13 +53,9 @@
         const [L, warm] = sample(x / cols, y / rows, t);
         const k = fract(Math.sin(x * 127.1 + y * 311.7) * 43758.545);
         const cx = x * cw + cw / 2, cy = y * ch;
-        if (mode === 'sky') {
-          if (warm < 14 && L < .56) continue;
-          if (L < .5) continue;
-          ctx.fillStyle = L > .8 ? 'rgba(255,255,255,.34)' : 'rgba(130,150,170,.30)';
-          ctx.fillText(k > .7 ? '+' : k > .35 ? ':' : '.', cx, cy);
-        } else if (L < .27) {
-          ctx.fillStyle = 'rgba(8,16,30,.52)'; ctx.fillRect(x * cw, cy, cw, ch);
+        ctx.globalAlpha = soft ? .6 : 1;
+        if (L < .27) {
+          ctx.fillStyle = soft ? 'rgba(8,16,30,.86)' : 'rgba(8,16,30,.52)'; ctx.fillRect(x * cw, cy, cw, ch);
           ctx.fillStyle = 'rgba(205,224,236,.5)'; ctx.fillText(':;1s5$:.'[Math.floor(k * 8 + L * 20) & 7], cx, cy);
         } else if (warm > 20 && L < .7) {
           ctx.fillStyle = `rgba(255,255,255,${.24 + (.7 - L) * .55})`; ctx.fillText('@0G8@6C0'[Math.floor(k * 3 + L * 14) & 7], cx, cy);
@@ -75,7 +71,7 @@
 
   let last = -1e9;
   const loop = now => {
-    if (now - last >= 110) { last = now; draw(now); }
+    if (now - last >= (soft ? 220 : 110)) { last = now; draw(now); }
     requestAnimationFrame(loop);
   };
   if (reduce) { draw(0); new ResizeObserver(() => draw(0)).observe(canvas); }
