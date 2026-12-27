@@ -118,14 +118,8 @@ function openPendingRisk() {
   const target = state.pendingRisk && document.getElementById(state.pendingRisk);
   state.pendingRisk = null;
   if (!target) return;
-  const card = target.closest('.service');
-  if (card?.classList.contains('minimized')) $(`[data-svc-min="${card.id}"]`)?.click();
-  target.open = true;
-  target.scrollIntoView({ block: 'center' });
-  target.classList.remove('flash');
-  void target.offsetWidth;
-  target.classList.add('flash');
-  target.querySelector('summary')?.focus({ preventScroll: true });
+  $(`[data-svc-open="${target.closest('.service').id}"]`).click();
+  target.querySelector('summary').click();
 }
 
 /* Route line shown on every workspace page: folder → answer → review → advisory. */
@@ -685,14 +679,13 @@ async function renderReport(id) {
   const riskIds = service => new Set(service.risks.map(r => r.id));
   const svcId = service => `svc-${String(service.service_id).replace(/[^a-z0-9_-]/gi, '')}`;
   const open = service => service.risks.filter(r => r.status === 'gap' || r.status === 'unresolved').length;
-  // With several services, each one can be minimized to its header so the reader can focus on a priority first.
   const highGaps = service => service.risks.filter(r => r.status === 'gap' && r.severity === 'high').length;
-  // Every service starts collapsed to its header; the reader opens the ones they want, in the order they pick.
+  // The page lists each service by its header; its findings open in a pop-up.
   const services = report.recommendations.map((service, index) => `<section class="card service minimized" id="${svcId(service)}" data-index="${index}"
       data-name="${esc(service.name)}" data-cat="${esc(category(service.category))}" data-high="${highGaps(service)}" data-open="${open(service)}" data-total="${service.risks.length}">
       <div class="card-head"><div class="grow"><div class="row wrap"><h2>${esc(service.name)}</h2><span class="badge">${esc(category(service.category))}</span>${service.conditional ? '<span class="badge badge-amber">Conditional</span>' : ''}</div>
-        <p>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} ${service.risks.length === 1 ? 'task' : 'tasks'}${open(service) ? ` · ${open(service)} to fix first` : ''}${highGaps(service) ? ` · ${highGaps(service)} high-priority ${highGaps(service) === 1 ? 'gap' : 'gaps'}` : ''}</p></div>
-        <button type="button" class="svc-min" data-svc-min="${svcId(service)}" aria-controls="${svcId(service)}-body" aria-expanded="false"><span class="chev" aria-hidden="true"></span><span data-label>Show</span></button></div>
+        <p data-reason>${esc(service.reason)}</p><p class="svc-summary">${service.risks.length} ${service.risks.length === 1 ? 'task' : 'tasks'}${open(service) ? ` · ${open(service)} to fix first` : ''}${highGaps(service) ? ` · ${highGaps(service)} high-priority ${highGaps(service) === 1 ? 'gap' : 'gaps'}` : ''}</p></div>
+        <button type="button" class="svc-min" data-svc-open="${svcId(service)}" aria-haspopup="dialog">Open<span class="sr-only"> ${esc(service.name)}</span></button></div>
       <div class="svc-body" id="${svcId(service)}-body" hidden>
       <p class="fx-status" data-explain-status="${esc(service.service_id)}" role="status" hidden></p>
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
@@ -726,12 +719,16 @@ async function renderReport(id) {
         <ul class="plain-list card-body">${concerns.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
       ${report.excluded_categories?.length ? `<p class="muted small">Not assessed: ${esc(report.excluded_categories.map(category).join(', '))}.</p>` : ''}
       ${report.recommendations.length ? `<div class="details-head"><h2 class="details-title" id="details" tabindex="-1">Details by service</h2><button type="button" class="btn btn-sm" data-explain-all hidden>Write all AI explanations</button></div><div class="svc-list" data-svc-list>` : ''}
-      ${services ? `${services}</div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
+      ${services ? `${services}<dialog class="svc-dialog" data-svc-dialog aria-labelledby="svc-dialog-title">
+        <header><button type="button" class="btn btn-sm" data-svc-back hidden>&larr; All findings</button>
+          <div class="grow"><h2 id="svc-dialog-title" data-svc-title></h2><p data-svc-reason></p></div>
+          <button type="button" class="btn btn-sm" data-svc-close>Close</button></header>
+        <div class="svc-slot" data-svc-slot></div></dialog></div>` : '<div class="card empty"><h3>No AWS service selected</h3><p>Your answers did not call for any of the covered services. That does not mean the plan is secure.</p></div>'}
       <details class="card"><summary class="card-head"><h3>Limitations</h3></summary><div class="card-body"><ul class="plain-list">${report.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>
       <p class="muted small"><span data-provider-notice>${esc(report.provider_notice)}</span> ${esc(report.review_status)}. Knowledge base ${esc(report.knowledge_base_version)}.</p>
     </div>`;
   $$('[data-export]').forEach(button => button.addEventListener('click', () => exportReport(id, button.dataset.export)));
-  initServiceBar(initExplanations(id, report, saved));
+  initServiceDialog(initExplanations(id, report, saved));
 }
 
 /* Step guide page: the advisory's steps on a page of their own. */
@@ -746,23 +743,54 @@ async function renderSteps(id) {
   initStepGuide(id);
 }
 
-function initServiceBar(onOpen) {
-  const setOpen = (id, open) => {
-    const card = document.getElementById(id);
-    if (!card) return;
-    card.classList.toggle('minimized', !open);
-    $(`#${id}-body`).hidden = !open;
-    const button = $(`[data-svc-min="${id}"]`);
-    if (button) { button.setAttribute('aria-expanded', String(open)); $('[data-label]', button).textContent = open ? 'Hide' : 'Show'; }
-    if (open) onOpen(id);
+/* A service opens in a pop-up. Its list of findings comes first; choosing one shows that finding on its own,
+   so nothing on the page or in the list stretches while it is being read. */
+function initServiceDialog(onOpen) {
+  const dialog = $('[data-svc-dialog]');
+  if (!dialog) return;
+  const slot = $('[data-svc-slot]', dialog);
+  const back = $('[data-svc-back]', dialog);
+  let current = null;
+  const read = finding => {               // Pass null to return to the list.
+    const last = $('details.risk[open]', slot);
+    $$('details.risk', slot).forEach(item => { item.open = item === finding; });
+    dialog.classList.toggle('reading', Boolean(finding));
+    back.hidden = !finding;
+    slot.scrollTop = 0;
+    if (finding) back.focus();
+    else last?.querySelector('summary').focus();
   };
-  const isOpen = id => !document.getElementById(id)?.classList.contains('minimized');
-  $$('[data-svc-min]').forEach(button => button.addEventListener('click', () => setOpen(button.dataset.svcMin, !isOpen(button.dataset.svcMin))));
-  // The whole header row toggles its service, like the "things to clarify" panel above; the button stays for keyboards.
+  const open = button => {
+    current = document.getElementById(button.dataset.svcOpen);
+    $('[data-svc-title]', dialog).textContent = $('h2', current).textContent;
+    $('[data-svc-reason]', dialog).textContent = $('[data-reason]', current).textContent;
+    const body = $('.svc-body', current);
+    body.hidden = false;
+    slot.append(body);
+    button.focus();                       // Closing returns the keyboard to this button.
+    dialog.showModal();
+    read(null);
+    onOpen(current.id);
+  };
+  dialog.addEventListener('close', () => {
+    read(null);
+    const body = $('.svc-body', slot);
+    body.hidden = true;
+    current.append(body);
+  });
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog || event.target.closest('[data-svc-close]')) { dialog.close(); return; }
+    if (event.target.closest('[data-svc-back]')) { read(null); return; }
+    const summary = event.target.closest('details.risk > summary');
+    if (!summary) return;
+    event.preventDefault();
+    read(summary.parentElement.open ? null : summary.parentElement);
+  });
+  $$('[data-svc-open]').forEach(button => button.addEventListener('click', () => open(button)));
+  // The whole header row opens its service; the button stays for keyboards.
   $$('.service > .card-head').forEach(head => head.addEventListener('click', event => {
-    if (event.target.closest('a, button, input, select, textarea')) return;
-    if (getSelection().toString()) return;
-    head.querySelector('[data-svc-min]')?.click();
+    if (event.target.closest('a, button, input, select, textarea') || getSelection().toString()) return;
+    head.querySelector('[data-svc-open]').click();
   }));
 }
 

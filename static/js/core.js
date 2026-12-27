@@ -65,8 +65,8 @@ function toast(message, isError = false) {
     el.id = 'toast';
     el.className = 'toast';
     el.setAttribute('role', 'status');
-    document.body.append(el);
   }
+  ($('dialog[open]') || document.body).append(el);   // An open dialog covers anything outside it.
   el.textContent = message;
   el.classList.toggle('error', isError);
   el.hidden = false;

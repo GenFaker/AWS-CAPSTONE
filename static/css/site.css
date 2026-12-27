@@ -401,8 +401,6 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: var(--r)
 .service .card-head { align-items: flex-start; }
 .svc-min { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: var(--r); border: 1px solid var(--border-strong); background: transparent; color: var(--muted); font: 600 12px/1 var(--font); cursor: pointer; }
 .svc-min:hover { color: var(--text); border-color: var(--accent); }
-.svc-min .chev { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(1px) rotate(-135deg); transition: transform .2s; }
-.service.minimized .svc-min .chev { transform: translateY(-2px) rotate(45deg); }
 .service .svc-summary { display: none; }
 .service.minimized .card-head > div > p:not(.svc-summary) { display: none; }
 .service.minimized .svc-summary { display: block; font: 500 12px var(--mono); color: var(--faint); }
@@ -1239,9 +1237,6 @@ details.answers:not([open]) > summary.card-head { border-bottom: 0; border-radiu
 
 /* Service toggle matches the "things to clarify" toggle: plain text, no box */
 .svc-min, .service > .card-head:hover .svc-min { height: auto; padding: 4px 2px; gap: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font: 600 12px var(--mono); }
-.svc-min .chev { display: none; }
-.svc-min::after { content: " \25BE"; white-space: pre; }
-.svc-min[aria-expanded="true"]::after { content: " \25B4"; }
 .service > .card-head:hover .svc-min, .svc-min:hover { color: var(--text); }
 
 /* AWS-style orange accent. Status colours keep their meaning: green = done/planned, yellow = open, red = gap. */
@@ -1470,7 +1465,6 @@ main > *:nth-child(4), .view > *:nth-child(4) { animation-delay: .15s; }
 .card.service:hover { border-color: var(--border-strong); }
 
 /* Opening things */
-.service:not(.minimized) .svc-body { animation: m-up .3s ease-out; }
 .menu-panel:not([hidden]), #settings-menu:not([hidden]) { animation: m-drop .18s ease-out; transform-origin: top left; }
 details[open] > :not(summary) { animation: m-fade .25s ease-out; }
 .sg-task.done .sg-done-toggle { animation: m-pop .35s ease-out; }
@@ -1942,7 +1936,6 @@ progress::-webkit-progress-value, .bar > i, .progress > i { background: #fff; }
 .svc-list > .card.service .svc-summary { margin-top: 6px; font: 500 12px var(--mono); color: rgba(255, 255, 255, .45); }
 .svc-list .svc-min { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .04); color: rgba(255, 255, 255, .75); font: 600 12px/1 var(--font); }
 .svc-list .svc-min:hover { background: rgba(255, 255, 255, .1); color: #fff; }
-.svc-list > .card.service:not(.minimized) .svc-min { background: #fff; border-color: #fff; color: #0b0b0b; }
 .svc-list .svc-body { margin: 0 8px 8px 54px; border-top: 0; }
 
 /* Things to clarify: glass with a small yellow marker instead of a thick side bar */
@@ -1975,16 +1968,12 @@ details.card:not(.answers):not(.clarify)[open] > summary.card-head::after { tran
 .svc-list > .card.service + .card.service::before { content: none; }
 .svc-list > .card.service > .card-head { min-height: 64px; padding-top: 16px; padding-bottom: 16px; }
 .svc-list > .card.service > .card-head::before { top: 50%; transform: translateY(-50%); }
-.svc-list > .card.service:not(.minimized) { background: rgba(18, 23, 27, .82); border-color: rgba(255, 255, 255, .14); }
-.svc-list > .card.service:not(.minimized) > .card-head::before { top: 24px; transform: none; }
 /* Keep the Show/Hide pill steady while the pointer is over the header row (an older
    ".service > .card-head:hover .svc-min" rule flattened it into square text). */
 .svc-list > .card.service > .card-head .svc-min, .svc-list > .card.service > .card-head:hover .svc-min { display: inline-flex; align-items: center; gap: 4px; height: 30px; min-width: 70px; justify-content: center; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .04); box-shadow: none; color: rgba(255, 255, 255, .75); font: 600 12px/1 var(--font); transition: background-color .15s, color .15s, border-color .15s; }
 .svc-list > .card.service > .card-head:hover .svc-min { background: rgba(255, 255, 255, .1); color: #fff; }
-.svc-list > .card.service:not(.minimized) > .card-head .svc-min, .svc-list > .card.service:not(.minimized) > .card-head:hover .svc-min { background: #fff; border-color: #fff; color: #0b0b0b; }
 .svc-list > .card.service > .card-head { align-items: flex-start; }
 .svc-list > .card.service > .card-head .svc-min { align-self: center; }
-.svc-list > .card.service:not(.minimized) > .card-head .svc-min { align-self: flex-start; margin-top: 2px; }
 .svc-list > .card.service > .card-head .svc-min, .svc-list > .card.service:not(.minimized) > .card-head .svc-min { width: 76px; min-width: 0; align-self: flex-start; margin-top: 4px; }
 /* Your answers: separate glass cards with gaps, like Details by service */
 .stack:has(> details.answers) { gap: 12px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -2446,3 +2435,24 @@ body .tour-burst-mark { width: 76px; height: 49px; }
 .fx-evidence strong { overflow-wrap: anywhere; }
 .fx-place { font-size: 13px; color: var(--muted); }
 .fx-evidence a { font-size: 14px; }
+
+/* ===== Service pop-up: findings list, then one finding at a time ===== */
+body .svc-dialog { width: min(960px, 100% - 32px); max-height: min(860px, 100dvh - 48px); overflow: hidden; background: rgba(8, 10, 12, .96); }
+.svc-dialog[open] { display: flex; flex-direction: column; }
+.svc-dialog > header { flex: none; display: flex; align-items: flex-start; gap: 14px; padding: 20px 24px 16px; border-bottom: 1px solid var(--glass-line); }
+.svc-dialog > header .btn { flex: none; }
+.svc-dialog > header h2 { margin: 0; font-size: 19px; line-height: 1.6; }
+.svc-dialog > header p { margin: 2px 0 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.svc-dialog.reading > header p { display: none; }
+.svc-slot { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+body .svc-list .svc-slot .svc-body { margin: 0; }
+.svc-dialog.reading .svc-body > :not(details.risk[open]):not(.fx-status) { display: none; }
+.svc-dialog details.risk > summary::after { content: "\2192"; }
+.svc-dialog.reading details.risk > summary::after { content: none; }
+body:has(.svc-dialog[open]) { overflow: hidden; }
+@media (max-width: 720px) {
+  body .svc-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 24px); }
+  .svc-dialog > header { flex-wrap: wrap; justify-content: space-between; padding: 14px 16px 12px; }
+  .svc-dialog > header .grow { order: 3; flex: 1 0 100%; }
+  .svc-dialog:not(.reading) > header .grow { order: 0; flex: 1 1 0; min-width: 0; }
+}
