@@ -102,20 +102,22 @@ const RESOURCES = {
       ['Type', d => badge(extension(d.filename))], ['Size', d => `<span class="nowrap">${esc(fileSize(d.size))}</span>`],
       ['Readable text', d => d.text_chars ? `<span class="ok-text">${d.text_chars.toLocaleString()} chars</span><small class="cell-sub">${esc(d.extraction)}</small>`
         : `<span class="muted">Stored for download</span><small class="cell-sub">${d.extraction.startsWith('PDF') ? esc(d.extraction) : 'No readable text'}</small>`],
+      ['Knowledge index', d => indexStatus(d)],
       ['Status', d => d.active ? badge('Active', 'badge-green') : badge('Off')],
       ['Uploaded', d => `<span>${esc(formatDate(d.created_at))}</span><small class="cell-sub">${esc(d.uploaded_by || '')}</small>`]],
     intro: () => `<section class="card dropzone" id="dropzone">
         <div class="dropzone-icon" aria-hidden="true">&#8679;</div>
         <div class="grow"><h2>Insert datasets</h2>
           <p class="muted">Drop files here or choose them. Any file type is accepted, up to 4 MB each. Text is read from TXT, Markdown, CSV, JSON, YAML, XML, HTML, Terraform, logs, PDF, Word, Excel and PowerPoint files. Other files are stored for download.</p>
-          <p class="hint">Active datasets feed every new advisory: passages that mention a recommended AWS service appear under that service, and they are sent to the AI as context when an AI provider is set up. They never change the rule engine's findings.</p>
+          <p class="hint">Readable files are split into passages and indexed by meaning after upload. Each new advisory retrieves the passages that fit a finding and shows them as its supporting knowledge. When an AI provider is set up, those passages are sent to it to explain the finding. They never change the rule engine's findings.</p>
+          <p class="row wrap"><button class="btn btn-sm" type="button" id="index-all">Re-index all datasets</button><span class="hint" id="index-state" role="status"></span></p>
           <div class="field"><label for="ds-description">Description <span class="hint">(optional, applies to this upload)</span></label>
             <input id="ds-description" type="text" maxlength="500" placeholder="e.g. Common S3 and IAM misconfigurations from our 2026 review"></div>
           <ul class="upload-list" id="upload-list"></ul></div>
         <div><input id="ds-files" type="file" multiple class="sr-only"><label class="btn btn-primary" for="ds-files">Choose files</label></div>
       </section>`,
-    rowActions: d => `<a class="btn btn-sm" href="/api/admin/datasets/${esc(d.id)}/download" download>Download</a>${d.text_chars ? `<button class="btn btn-sm" type="button" data-preview="${esc(d.id)}">Preview</button>` : ''}`,
-    onRender: () => initUpload(),
+    rowActions: d => `<a class="btn btn-sm" href="/api/admin/datasets/${esc(d.id)}/download" download>Download</a>${d.text_chars ? `<button class="btn btn-sm" type="button" data-preview="${esc(d.id)}">Preview</button><button class="btn btn-sm" type="button" data-index-one="${esc(d.id)}">Re-index</button>` : ''}`,
+    onRender: () => { initUpload(); initIndexing(); },
     editFields: d => [
       { name: 'name', label: 'Name', value: d.name, required: true, max: 200 },
       { name: 'description', label: 'Description', type: 'textarea', value: d.description },
@@ -125,6 +127,47 @@ const RESOURCES = {
     deleteMessage: d => `This permanently deletes "${d.name}" (${fileSize(d.size)}). Advisories already generated keep the notes they quoted.`,
   },
 };
+
+function indexStatus(d) {
+  if (!d.text_chars) return '<span class="muted">Nothing to index</span>';
+  if (!d.index?.ready) return '<span class="muted">Not indexed yet</span>';
+  return `<span class="ok-text">${d.index.passages.toLocaleString()} ${d.index.passages === 1 ? 'passage' : 'passages'}</span>${d.index.skipped ? `<small class="cell-sub">${d.index.skipped.toLocaleString()} skipped</small>` : ''}`;
+}
+
+/* The server indexes for a few seconds per request, so a large dataset takes several. */
+async function indexKnowledge(source = '') {
+  const label = $('#index-state');
+  if (label) label.textContent = 'Indexing…';
+  let rebuild = source;
+  for (let round = 0; round < 60; round++) {
+    const result = await api.post(`/api/admin/knowledge/index${rebuild ? `?source=${encodeURIComponent(rebuild)}` : ''}`);
+    rebuild = '';                       // Only the first request asks for a rebuild; the rest continue it.
+    if (result.done) return;
+    if ($('#index-state')) $('#index-state').textContent = 'Still indexing. Keep this page open.';
+  }
+  throw new Error('Indexing is taking longer than expected. It continues where it stopped when you try again.');
+}
+
+function initIndexing() {
+  const run = async (button, source) => {
+    button.disabled = true;
+    try {
+      await indexKnowledge(source);
+      await loadAll();
+      renderTable('datasets');
+      toast('Knowledge index updated. New advisories will use it.');
+    } catch (error) {
+      if ($('#index-state')) $('#index-state').textContent = '';
+      toast(error.message, true);
+      button.disabled = false;
+    }
+  };
+  $('#index-all').addEventListener('click', event => run(event.currentTarget, 'all'));
+  $('#rows').addEventListener('click', event => {
+    const button = event.target.closest('[data-index-one]');
+    if (button) run(button, button.dataset.indexOne);
+  });
+}
 
 function initUpload() {
   const input = $('#ds-files');
@@ -148,11 +191,14 @@ function initUpload() {
       } catch (error) { state.textContent = error.message; item.classList.add('failed'); }
     }
     if (added) {
+      let problem = '';
+      try { await indexKnowledge(); } catch (error) { problem = error.message; }
       await loadAll();
       const kept = list.innerHTML;
       renderTable('datasets');
       $('#upload-list').innerHTML = kept;
-      toast(added === 1 ? 'Dataset added.' : `${added} datasets added.`);
+      const message = added === 1 ? 'Dataset added' : `${added} datasets added`;
+      toast(problem ? `${message}, but indexing stopped: ${problem}` : `${message} and indexed.`, Boolean(problem));
     }
   };
   input.addEventListener('change', () => { send([...input.files]); input.value = ''; });
