@@ -1,6 +1,8 @@
 """Provider contract tests use fake transports; no credentials or remote calls."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import unittest
 
@@ -55,10 +57,28 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(str(request.url), "https://api.groq.com/openai/v1/chat/completions")
             self.assertEqual(request.headers["Authorization"], "Bearer top-secret")
             self.assertEqual(body["model"], "qwen/qwen3.8-27b")
-            self.assertEqual(body["response_format"], {"type": "json_object"})
+            self.assertEqual(body["response_format"], {"type": "json_schema", "json_schema": {"name": "explanations", "strict": True, "schema": SCHEMA}})
+            self.assertEqual(body["reasoning_format"], "hidden")
             self.assertNotIn("top-secret", request.content.decode())
             return httpx.Response(200, json=groq_response())
         self.assertEqual(await ask(handler), ANSWER)
+
+    async def test_other_groq_models_use_plain_json_mode(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content)
+            self.assertEqual(body["response_format"], {"type": "json_object"})
+            self.assertNotIn("reasoning_format", body)
+            return httpx.Response(200, json=groq_response())
+        settings = ProviderSettings(provider="groq", api_key="top-secret", model="llama-3.3-70b-versatile")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            self.assertEqual(await complete_json(settings, "System text", "User text", SCHEMA, client), ANSWER)
+
+    async def test_missing_credits_are_named_and_the_key_is_not_logged(self) -> None:
+        reply = {"type": "error", "error": {"type": "invalid_request_error", "message": "Your credit balance is too low. Key: top-secret"}}
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            error = await self.assert_fails(lambda request: httpx.Response(400, json=reply), "no credits left", provider="claude")
+        self.assertIn("credit balance is too low", log.getvalue())
+        self.assertNotIn("top-secret", log.getvalue() + str(error))
 
     async def test_unusable_claude_envelopes_fail(self) -> None:
         for payload in ({}, [], {"stop_reason": "max_tokens"}, {"stop_reason": "refusal", "content": []},
@@ -81,7 +101,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_status_errors_do_not_expose_the_response(self) -> None:
         for provider in ("claude", "groq"):
-            for status, message in ((301, "unsuccessful"), (401, "authentication"), (403, "authentication"), (404, "model"),
+            for status, message in ((301, "unsuccessful"), (401, "authentication"), (403, "permission"), (400, "rejected the request (400)"), (404, "model"),
                                     (413, "limit"), (429, "quota"), (500, "unsuccessful")):
                 with self.subTest(provider=provider, status=status):
                     error = await self.assert_fails(lambda request: httpx.Response(status, text="DO-NOT-EXPOSE", headers={"Location": "https://evil.example"}),

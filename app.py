@@ -52,7 +52,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.go
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
-OFFLINE_NOTICE = "Explanations come from the rules and the retrieved dataset passages. No information was sent to an AI service."
+OFFLINE_NOTICE = "Explanations come from the rules and the retrieved dataset passages."
 SEARCH_OFFLINE_NOTICE = ("Dataset search was unavailable when this advisory was made, so findings have no retrieved evidence. "
                          "The results and recommended actions are unaffected.")
 
@@ -516,7 +516,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     async def ai_test() -> dict:
         """Explain one made-up finding with the real prompt and checks. Nothing from a real advisory is sent."""
         if ai.provider == "mock":
-            return {"ok": True, **ai_status(), "message": OFFLINE_NOTICE}
+            return {"ok": True, **ai_status(), "message": f"{OFFLINE_NOTICE} No AI provider is set up."}
         scope = AssessmentScope(mode="single", service_id="s3")
         sample = RuleEvaluator(kb).evaluate("Connection test", {q.id: Answer.NO if q.kind == "control" else Answer.YES for q in kb.scope_questions(scope)}, scope)
         sample.recommendations[0].risks = [risk for risk in sample.recommendations[0].risks if risk.dimension == "Network Security"]

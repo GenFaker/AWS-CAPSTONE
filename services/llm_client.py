@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -22,6 +23,9 @@ class ProviderError(Exception):
 
 DEFAULT_MODELS: dict[str, str] = {"claude": "claude-sonnet-5-5", "groq": "qwen/qwen3.8-27b", "mock": "offline"}
 MAX_RESPONSE_BYTES = 96 * 1024
+MAX_ERROR_BYTES = 8 * 1024
+# Groq models that can be held to a JSON schema. Others only promise some JSON object.
+GROQ_SCHEMA_MODELS = {"qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"}
 GROQ_OUTPUT_TOKENS = 8192   # Groq counts this against its per-minute token limit.
 CLAUDE_OUTPUT_TOKENS = 16000    # Room for the model's own thinking as well as the answer.
 REQUEST_SECONDS = 90        # One service's findings. vercel.json allows a request 120 seconds.
@@ -70,16 +74,8 @@ class _HTTPProvider(LLMProvider):
                 "POST", url, headers=headers, json=body,
                 timeout=httpx.Timeout(REQUEST_SECONDS, connect=5.0), follow_redirects=False,
             ) as response:
-                if response.status_code in {401, 403}:
-                    raise ProviderError("The AI provider rejected authentication or access.")
-                if response.status_code in {400, 404, 422}:
-                    raise ProviderError("The provider rejected the model or request. Check model availability and API credits in the provider console.")
-                if response.status_code == 413:
-                    raise ProviderError("The assessment exceeds the provider request limit. Try a smaller assessment scope.")
-                if response.status_code == 429:
-                    raise ProviderError("The AI provider rate or quota limit was reached.")
                 if not 200 <= response.status_code < 300:
-                    raise ProviderError("The AI provider returned an unsuccessful response.")
+                    raise ProviderError(await self._explain_failure(response))
                 raw = bytearray()
                 async for chunk in response.aiter_bytes():
                     raw.extend(chunk)
@@ -92,6 +88,42 @@ class _HTTPProvider(LLMProvider):
             raise ProviderError("The AI provider could not be reached.") from exc
         except (ValueError, UnicodeError) as exc:
             raise ProviderError("The AI provider returned an unreadable response.") from exc
+
+    async def _explain_failure(self, response: httpx.Response) -> str:
+        """Say what to fix. The provider's own words go to the server log only, without the key."""
+        raw = bytearray()
+        async for chunk in response.aiter_bytes():
+            raw.extend(chunk)
+            if len(raw) >= MAX_ERROR_BYTES:
+                break
+        try:
+            error = json.loads(raw)["error"]
+            code, detail = str(error.get("code") or error.get("type") or ""), str(error.get("message") or "")
+        except (ValueError, UnicodeError, KeyError, TypeError, AttributeError):
+            code = detail = ""
+        code = code if re.fullmatch(r"[a-z_]{1,60}", code) else ""
+        status, name = response.status_code, self.provider_name.title()
+        logged = " ".join(detail.replace(self.settings.api_key.strip(), "[key]").split())[:300]
+        print(f"{name} refused a request: status {status} {code} (model {self.model}). {logged}", flush=True)
+        lowered = detail.lower()
+        if status == 402 or "credit balance" in lowered:
+            return (f"The {name} API account has no credits left. The key itself was accepted. Add credits under Billing in the "
+                    f"{name} console, then try again.")
+        if status == 401:
+            return f"{name} did not accept the API key (authentication failed). Check the key set on the server."
+        if status == 403:
+            return f"{name} accepted the request but the API key has no permission for it. Check the key's access to the model {self.model}."
+        if status == 404 or code in {"model_not_found", "model_decommissioned", "model_not_active"}:
+            return f"The model {self.model} is not available to this {name} API key. Change or remove AI_MODEL on the server."
+        if code == "json_validate_failed":
+            return f"{name} could not finish a well-formed explanation. Try again."
+        if status == 413:
+            return "The assessment exceeds the provider request limit. Try a smaller assessment scope."
+        if status == 429:
+            return "The AI provider rate or quota limit was reached."
+        if status in {400, 422}:
+            return f"{name} rejected the request ({status}{', ' + code if code else ''}). The server log has the reason {name} gave."
+        return f"The AI provider returned an unsuccessful response ({status})."
 
     @staticmethod
     def _parse(value: Any) -> Any:
@@ -115,18 +147,22 @@ class GroqProvider(_HTTPProvider):
     provider_name = "groq"
 
     async def complete(self, system: str, user: str, schema: dict[str, Any]) -> Any:
-        # JSON mode guarantees JSON, not this schema; the prompt describes it and the caller validates it.
         self._require_key()
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0.2,
+            "max_completion_tokens": GROQ_OUTPUT_TOKENS,
+            # Without a schema the prompt still describes the format, and the caller checks it either way.
+            "response_format": {"type": "json_schema", "json_schema": {"name": "explanations", "strict": True, "schema": schema}}
+            if self.model in GROQ_SCHEMA_MODELS else {"type": "json_object"},
+        }
+        if self.model.startswith("qwen/"):
+            body["reasoning_format"] = "hidden"     # Groq refuses JSON output with this model's raw reasoning in it.
         payload = await self._post(
             "https://api.groq.com/openai/v1/chat/completions",
             {"Authorization": f"Bearer {self.settings.api_key.strip()}", "Content-Type": "application/json"},
-            {
-                "model": self.model,
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "temperature": 0.2,
-                "max_completion_tokens": GROQ_OUTPUT_TOKENS,
-                "response_format": {"type": "json_object"},
-            },
+            body,
         )
         try:
             choice = payload["choices"][0]
