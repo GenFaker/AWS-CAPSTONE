@@ -159,7 +159,6 @@ dialog [data-error] { margin-bottom: 14px; }
 .badge-blue { background: rgba(108, 184, 255, .12); color: #8ccaff; border-color: rgba(108, 184, 255, .35); }
 .badge-red { background: var(--danger-soft); color: var(--danger); border-color: rgba(255, 107, 107, .35); }
 .badge-amber { background: var(--warn-soft); color: var(--warn); border-color: rgba(250, 204, 21, .35); }
-.badge-watch { background: var(--teal-soft); color: var(--teal-deep); border-color: rgba(74, 222, 128, .35); }
 .badge-green { background: var(--ok-soft); color: var(--ok); border-color: rgba(74, 222, 128, .35); }
 
 /* Tables */
@@ -1256,7 +1255,6 @@ details.answers:not([open]) > summary.card-head { border-bottom: 0; border-radiu
 /* Consistency sweep: one meaning per colour.
    orange = brand and actions, green = done / planned / complete, yellow = open, red = gap, blue = info. */
 :root { --teal: #4ade80; --teal-deep: #86efac; --teal-soft: rgba(74, 222, 128, .1); --link: #6cb4ff; }
-.badge-watch { background: rgba(108, 180, 255, .1); color: #9ccbff; border-color: rgba(108, 180, 255, .35); }
 .mock-ask small, .dimension-label, .guide-card .eyebrow, .hero .eyebrow { color: var(--accent); }
 .mock-folder.is-new span { color: var(--accent); }
 .tour-seg i, .sg-progress progress::-webkit-progress-value { background: var(--accent); }
@@ -2268,8 +2266,8 @@ body .badge::before { content: ""; flex: none; width: 6px; height: 6px; border-r
 body .badge-red { --dot: #ff6b6b; }
 body .badge-amber { --dot: #f5c542; }
 body .badge-green { --dot: #3ddc84; }
-body .badge-blue, body .badge-watch { --dot: #6cb6ff; }
-body .badge-red, body .badge-amber, body .badge-green, body .badge-blue, body .badge-watch { background: rgba(0, 0, 0, .24); border-color: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .86); }
+body .badge-blue { --dot: #6cb6ff; }
+body .badge-red, body .badge-amber, body .badge-green, body .badge-blue { background: rgba(0, 0, 0, .24); border-color: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .86); }
 
 /* Step guide priority tags: same glass pill + dot as the badges */
 body :is(.sg-task, .risk-dialog) .sg-pri {
@@ -2539,21 +2537,38 @@ body.home .how-body .tour-next { max-width: none; margin: 16px 0 0; }
 @media (max-width: 760px) { .how-body { padding: 14px 16px 18px; } }
 @media (min-width: 761px) and (max-width: 1100px) { .how-body .mock-advisory :is(.m-svcs, .m-tasks) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } }
 
-/* Finding details (advisory and step guide): room between and inside the parts, so each one reads on its own. */
-.fx { gap: 34px; }
-.fx section { gap: 12px; }
-.fx h4 { font-size: 16px; }
-.fx p { line-height: 1.8; }
-.fx .fx-limit { line-height: 1.6; }
-.fx-sources { gap: 6px; }
-.fx-evidence { gap: 26px; margin-top: 4px; }
-.fx-evidence li { grid-template-columns: minmax(36px, auto) minmax(0, 1fr); gap: 14px; }
+/* Finding details (advisory and step guide): the reason first, the two sides of it next to each other, then the
+   action in its own tinted panel. Evidence and references are quieter, below. */
+.fx { gap: 28px; }
+.fx section { gap: 10px; align-content: start; }
+.fx h4 { font-size: 15.5px; }
+.fx p { font-size: 15px; line-height: 1.7; }
+.fx .fx-limit { font-size: 14px; line-height: 1.6; }
+.fx .fx-why > p:not(.fx-sources) { font-size: 17px; line-height: 1.65; color: #eef3f6; }
+.fx-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fx .fx-panel { grid-template-rows: auto 1fr auto; padding: 18px 20px; border: 1px solid var(--glass-line); border-radius: 14px; background: rgba(255, 255, 255, .035); }
+.fx .fx-do { gap: 12px; grid-template-rows: none; padding: 20px 22px; border-color: rgba(255, 153, 0, .34); background: rgba(255, 153, 0, .07); }
+.fx .fx-do h4 { color: var(--accent-text); }
+.fx .fx-do .fx-action { font-size: 16.5px; font-weight: 600; line-height: 1.6; color: #fff; }
+.fx .fx-sources { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.fx-sources > :first-child { margin-right: 2px; }
+.fx-evidence { gap: 0; border-top: 1px solid var(--glass-line); }
+.fx-evidence li { grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--glass-line); }
 .fx-evidence li > .fx-tag { justify-self: start; }
-.fx-evidence li > div { gap: 7px; }
-.risk-slot .risk-body { gap: 22px; padding-top: 24px; padding-bottom: 32px; }
-.risk-slot .risk-body > .links { gap: 14px; margin-top: 12px; padding-top: 26px; }
-.risk-slot .risk-body > .links::before { margin-bottom: 4px; }
-@media (max-width: 760px) { .fx { gap: 30px; } .risk-slot .risk-body { padding-top: 20px; } }
+.fx-evidence li > div { display: block; }
+.fx-evidence strong { font-size: 14.5px; }
+.fx-evidence .fx-place { margin-left: 8px; overflow-wrap: anywhere; }
+.fx-evidence p { margin-top: 4px; font-size: 14.5px; line-height: 1.6; }
+.fx-evidence a { display: inline-block; margin-top: 6px; }
+.risk-slot .risk-body { gap: 24px; padding-top: 22px; padding-bottom: 28px; }
+.risk-slot .risk-body > .links { gap: 9px; margin-top: 0; padding-top: 0; border-top: 0; font-size: 14px; }
+.risk-slot .risk-body > .links::before { margin-bottom: 3px; font: 600 15.5px/1.4 var(--font); letter-spacing: 0; text-transform: none; color: #eef3f6; }
+@media (max-width: 760px) {
+  .fx { gap: 24px; }
+  .fx-pair { grid-template-columns: 1fr; gap: 12px; }
+  .fx .fx-panel { padding: 16px; }
+  .fx-evidence .fx-place { display: block; margin-left: 0; }
+}
 
 /* Darker backdrop on every page */
 :root { --shell: #050607; }

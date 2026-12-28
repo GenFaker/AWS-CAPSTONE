@@ -463,14 +463,13 @@ function stepGuide(report, id) {
         <div class="risk-slot" data-risk-slot><ul class="sg-tasks">${risks.map(risk => {
           const [label, tone] = PRIORITY[risk.severity] || [risk.severity, ''];
           const key = taskKey(service, risk);
-          const watching = watchFor(report.dataset_notes, service, risk).length;
           return `<li class="sg-task" data-sg-task="${esc(key)}">
             <label class="sg-check"><input type="checkbox" id="sg-c-${index}-${esc(service.service_id)}-${risks.indexOf(risk)}" data-sg-check="${esc(key)}"><span class="sr-only">Mark "${esc(risk.title)}" as done</span></label>
             <div class="grow"><span class="sg-pri sg-pri-${esc(risk.severity)}">${esc(label)}</span>
               <strong class="sg-task-name">${esc(risk.title)}</strong>
               <p>${esc(risk.action)}</p>
               <div class="sg-task-actions"><label class="sg-done-toggle" for="sg-c-${index}-${esc(service.service_id)}-${risks.indexOf(risk)}" aria-hidden="true"><svg class="sg-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="when-todo">Mark as done</span><span class="when-done">Done</span></label>
-              <button type="button" class="sg-more" data-sg-more aria-haspopup="dialog">Full details${watching ? ` · ${watching} to watch` : ''}<span class="sr-only"> for ${esc(risk.title)}</span> <span aria-hidden="true">&rarr;</span></button></div></div>
+              <button type="button" class="sg-more" data-sg-more aria-haspopup="dialog">Full details<span class="sr-only"> for ${esc(risk.title)}</span> <span aria-hidden="true">&rarr;</span></button></div></div>
             <div data-sg-body data-index="${report.recommendations.indexOf(service)}" data-place="${esc(`${service.name} · ${risk.dimension}`)}" hidden>${riskBody(report, service, risk)}</div>
           </li>`;
         }).join('')}</ul></div></dialog></div>`).join('')}
@@ -585,12 +584,9 @@ function stepGuideCard(report, id) {
    Each finding explains itself from its own evidence. The text starts out assembled from the rules and
    datasets; when an AI provider is set up, opening a service asks the server to write that service's text, and
    a loading bar stands in for it until the answer arrives. If the AI fails, the assembled text is shown. */
-const EXPLANATION_PARTS = [['why_it_matters', 'Why this finding matters'], ['assessment_link', 'How your answers relate to this risk'],
-  ['consequences', 'Potential consequences']];
-
 function sourceTags(part) {
   const name = source => ({ RULE: 'Assessment rule', ANSWER: 'Your answer' })[source] || source;
-  return `<span class="fx-sources"><span class="sr-only">Based on: </span>${part.sources.map(source => `<span class="fx-tag">${esc(name(source))}</span>`).join('')}</span>`;
+  return `<p class="fx-sources"><span>Based on</span>${part.sources.map(source => `<span class="fx-tag">${esc(name(source))}</span>`).join('')}</p>`;
 }
 
 function explanationLabel(item) {
@@ -600,12 +596,13 @@ function explanationLabel(item) {
 }
 
 function findingBody(risk, item, evidence, canReview) {
-  const part = ([key, title]) => `<section><h4>${title}</h4><p>${esc(item[key].text)} ${sourceTags(item[key])}</p></section>`;
+  const part = (key, title, look) => `<section class="${look}"><h4>${title}</h4><p>${esc(item[key].text)}</p>${sourceTags(item[key])}</section>`;
   return `<div class="fx-head">${explanationLabel(item)}${canReview && item.generator !== 'offline'
       ? `<button type="button" class="btn btn-sm" data-review="${esc(risk.id)}">${item.review ? 'Withdraw review' : 'Mark as reviewed'}</button>` : ''}</div>
     ${item.notice && canReview ? `<p class="fx-limit">${esc(item.notice)} <button type="button" class="fx-link" data-explain-retry>Try again</button></p>` : ''}
-    ${EXPLANATION_PARTS.map(part).join('')}
-    <section><h4>Recommended action</h4><p class="fx-action">${esc(risk.action)}</p><p>${esc(item.action_guidance.text)} ${sourceTags(item.action_guidance)}</p></section>
+    ${part('why_it_matters', 'Why this finding matters', 'fx-why')}
+    <div class="fx-pair">${part('assessment_link', 'How your answers relate to this risk', 'fx-panel')}${part('consequences', 'Potential consequences', 'fx-panel')}</div>
+    <section class="fx-panel fx-do"><h4>Recommended action</h4><p class="fx-action">${esc(risk.action)}</p><p>${esc(item.action_guidance.text)}</p>${sourceTags(item.action_guidance)}</section>
     <section><h4>Supporting knowledge</h4>
       ${item.limitation ? `<p class="fx-limit">${esc(item.limitation)}</p>` : ''}
       ${evidence.length ? `<ol class="fx-evidence">${evidence.map(e => `<li><span class="fx-tag">${esc(e.ref)}</span><div><strong>${esc(e.source)}</strong> <span class="fx-place">${esc(e.locator)}</span>
@@ -763,7 +760,7 @@ async function renderReport(id) {
       ${[...service.risks].sort((a, b) => order[a.status] - order[b.status] || rank[a.severity] - rank[b.severity]).map(risk => {
         const [label, tone] = RISK_STATUS[risk.status] || [risk.status, ''];
         return `<details class="risk"><summary aria-haspopup="dialog"><span class="risk-dim">${esc(risk.dimension)}</span><strong class="grow">${esc(risk.title)}</strong>
-          <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc((PRIORITY[risk.severity] || [`${risk.severity} priority`])[0])}</span>${(count => count ? `<span class="badge badge-watch">${count} to watch</span>` : '')(watchFor(report.dataset_notes, service, risk).length)}</summary>
+          <span class="badge ${tone}">${label}</span><span class="badge ${SEVERITY[risk.severity] || ''}">${esc((PRIORITY[risk.severity] || [`${risk.severity} priority`])[0])}</span></summary>
           ${riskBody(report, service, risk)}</details>`;
       }).join('')}
       ${report.ai_explanations?.[service.service_id] ? `<div class="note"><strong>${remote ? 'AI explanation (not reviewed by an expert)' : 'Explanation'}</strong>${esc(report.ai_explanations[service.service_id])}</div>` : ''}
