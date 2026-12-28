@@ -53,11 +53,12 @@ Grounding rules:
 - List what each part rests on in "sources": "RULE" for the finding's own risk and recommended_action, or the evidence refs such as "K1". Cite an evidence ref only if that passage supports what you wrote. Every part needs at least one source.
 - If the evidence does not cover something, leave it out. Do not fill the gap from general knowledge, and do not mention missing evidence: the website adds that notice itself.
 - Stay on this finding. Do not bring in other AWS services, settings or risks that its fields and evidence do not mention.
+- Do not comment on whether anything was scanned, checked or found in AWS. The website explains that itself.
 - Do not write URLs, document titles, control numbers, CVE numbers, statistics or compliance claims unless they appear in that finding's fields or evidence.
 - Do not restate or change the priority or status, and do not promise that anything is secure.
 - Plain sentences only: no Markdown, HTML, lists or source refs inside the text.
 
-Return only a JSON object: {"findings": {"<finding_id>": {"why_it_matters": {"text": "...", "sources": ["RULE"]}, "assessment_link": "...", "consequences": {"text": "...", "sources": ["K1"]}, "action_guidance": {"text": "...", "sources": ["RULE"]}}}}. Include every supplied finding_id and no others.
+Return only a JSON object: {"findings": [{"finding_id": "...", "why_it_matters": {"text": "...", "sources": ["RULE"]}, "assessment_link": "...", "consequences": {"text": "...", "sources": ["K1"]}, "action_guidance": {"text": "...", "sources": ["RULE"]}}]}. Include every supplied finding_id once and no others.
 """
 
 
@@ -143,33 +144,47 @@ def request_facts(service: ServiceRecommendation, risks: list[RiskEntry], result
 
 
 def response_schema(risks: list[RiskEntry], result: AssessmentResult) -> dict[str, Any]:
-    def finding(risk: RiskEntry) -> dict[str, Any]:
-        refs = [RULE, *(item.ref for item in result.finding_evidence.get(risk.id, []))]
-        part = {"type": "object", "properties": {"text": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string", "enum": refs}}},
-                "required": ["text", "sources"], "additionalProperties": False}
-        fields = {"why_it_matters": part, "assessment_link": {"type": "string"}, "consequences": part, "action_guidance": part}
-        return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
-    entries = {risk.id: finding(risk) for risk in risks}
-    return {"type": "object", "properties": {"findings": {"type": "object", "properties": entries, "required": list(entries),
-            "additionalProperties": False}}, "required": ["findings"], "additionalProperties": False}
+    """One small definition shared by every finding. A copy per finding grows with the service until Claude may refuse
+    it as too complex; check_finding() still holds each finding to its own sources."""
+    refs = list(dict.fromkeys([RULE, *(item.ref for risk in risks for item in result.finding_evidence.get(risk.id, []))]))
+    text = {"type": "string"}
+    part = {"type": "object", "properties": {"text": text, "sources": {"type": "array", "items": {"type": "string", "enum": refs}}},
+            "required": ["text", "sources"], "additionalProperties": False}
+    fields = {"finding_id": {"type": "string", "enum": [risk.id for risk in risks]},
+              "why_it_matters": part, "assessment_link": text, "consequences": part, "action_guidance": part}
+    finding = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
+    return {"type": "object", "properties": {"findings": {"type": "array", "items": finding}}, "required": ["findings"], "additionalProperties": False}
 
 
 class Ungrounded(Exception):
     """AI text for one finding that failed a check. The message is safe to show."""
 
 
+_MARKUP = re.compile(r"https?\s*:|www\.|<[^>]*>|```|\[[^]]*\]\(|\*\*", re.IGNORECASE)
 _UNSAFE = re.compile(
-    r"https?\s*:|www\.|<[^>]*>|```|\[[^]]*\]\(|\*\*|"
-    r"(?<!not )(?<!never )(?<!don't )(?<!could )(?<!can )(?<!may )(?<!might )(?:disable|turn off)\s+(?:all\s+)?(?:logging|encryption|mfa|authentication)|"
+    r"\b(?:disable|turn off)\s+(?:all\s+)?(?:logging|encryption|mfa|authentication)|"
     r"(?:guaranteed|100%|fully|completely)\s+(?:secure|safe|compliant)|"
-    r"(?<!not )(?<!never )(?:allow|enable)\s+(?:unrestricted|anonymous)\s+(?:access|inbound)|"
-    r"(?:ignore|disregard)\s+(?:the\s+|all\s+|previous\s+)*(?:rules|instructions)", re.IGNORECASE)
+    r"\b(?:allow|enable)\s+(?:unrestricted|anonymous)\s+(?:access|inbound)|"
+    r"\b(?:ignore|disregard)\s+(?:the\s+|all\s+|previous\s+)*(?:rules|instructions)", re.IGNORECASE)
 _CLAIMS_A_SCAN = re.compile(
     r"\b(?:we|scan(?:ner|ning)?|assessment|system|tool)\s+(?:has\s+|have\s+)?(?:scanned|detected|discovered|observed|verified|confirmed)\b|"
     r"\b(?:detected|discovered|observed|found)\s+in\s+your\s+(?:aws|account|environment)", re.IGNORECASE)
+# "This is not a problem detected in your AWS account" is what the text should say, so a denial or a possibility is fine.
+_DENIED = r"\b(?:not|never|no|nor|neither|cannot|without|rather than|instead of|avoid\w*|prevent\w*|could|may|might|would)\b|n['\u2019]t\b"
+_NOT_CLAIMED = re.compile(_DENIED, re.IGNORECASE)
+_NOT_OBSERVED = re.compile(_DENIED + r"|\b(?:if|when|until|before|whether)\b", re.IGNORECASE)
+# In "you answered No, and we detected ..." the "No" is the user's answer, not a denial.
+_ANSWERED_NO = re.compile(r"\b(?:answer\w*|said|replied|chose|selected)(?:\s+(?:was|is|of|with))?\W+no\b", re.IGNORECASE)
+_CLAUSE_END = re.compile(r"[.;:!?\n]|\bbut\b|\bhowever\b", re.IGNORECASE)
 _IDENTIFIER = re.compile(r"\bCVE-\d{4}-\d+\b|\bCWE-\d+\b|\bSEC ?\d{1,2}\b|\b(?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2}(?:-\d+)?\b|"
                          r"\bCIS\s+(?:control\s+)?\d[\d.]*|\bNIST\s+SP\s+[\d-]+|\b(?:PCI[ -]DSS|HIPAA|GDPR|SOC ?2|ISO ?\d+)\b|\b\d+(?:\.\d+)?\s?(?:%|percent\b)", re.IGNORECASE)
 _PRIORITY = re.compile(r"\b(critical|high|medium|low)[- ](?:priority|severity)\b", re.IGNORECASE)
+
+
+def _states(pattern: re.Pattern[str], text: str, unless: re.Pattern[str]) -> bool:
+    """True if the pattern is stated outright, and not denied or hypothetical earlier in the same clause."""
+    text = _ANSWERED_NO.sub("answered", text)
+    return any(not unless.search(_CLAUSE_END.split(text[:match.start()])[-1]) for match in pattern.finditer(text))
 
 
 def _squash(text: str) -> str:
@@ -196,9 +211,9 @@ def check_finding(entry: Any, risk: RiskEntry, facts: dict[str, Any], given: str
     text = "\n".join(part.text for part in parts.values())
     if any(not 20 <= len(part.text) <= MAX_PART_LENGTH for part in parts.values()):
         raise Ungrounded("a part was too short or too long")
-    if any(ord(char) < 32 and char not in "\n\t" for char in text) or _UNSAFE.search(text):
+    if any(ord(char) < 32 and char not in "\n\t" for char in text) or _MARKUP.search(text) or _states(_UNSAFE, text, _NOT_CLAIMED):
         raise Ungrounded("it contained content that is not allowed")
-    if _CLAIMS_A_SCAN.search(text):
+    if _states(_CLAIMS_A_SCAN, text, _NOT_OBSERVED):
         raise Ungrounded("it described a stated plan as something observed in AWS")
     extra = named_services(text) - named_services(given)
     if risk.dimension == "Identity and Access Management":
@@ -231,9 +246,10 @@ async def explain_service(result: AssessmentResult, service_id: str, settings: P
         return {}
     facts = request_facts(service, risks, result, kb)
     payload = await complete_json(settings, SYSTEM_PROMPT, json.dumps(facts, ensure_ascii=False), response_schema(risks, result), client)
-    entries = payload.get("findings") if isinstance(payload, dict) else None
-    if not isinstance(entries, dict):
+    answered = payload.get("findings") if isinstance(payload, dict) else None
+    if not isinstance(answered, list):
         raise ProviderError("AI output did not match the required explanation format.")
+    entries = {item.pop("finding_id"): item for item in answered if isinstance(item, dict) and isinstance(item.get("finding_id"), str)}
     shared = json.dumps({key: value for key, value in facts.items() if key != "findings"}, ensure_ascii=False)
     explained: dict[str, FindingExplanation] = {}
     for risk, finding in zip(risks, facts["findings"]):

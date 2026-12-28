@@ -10,7 +10,7 @@ from conftest import CUSTOMER, HEADERS, ADMIN, fake_ai, finished_report, good_te
 from models.domain import Answer, AssessmentScope, Evidence, ProviderSettings
 from services.embeddings import EmbeddingUnavailable
 from services.evaluator import KnowledgeBase, RuleEvaluator
-from services.explain import Ungrounded, check_finding, explain_service, finding_facts, offline_explanations
+from services.explain import Ungrounded, check_finding, explain_service, finding_facts, offline_explanations, response_schema
 
 DATASET = "Amazon S3 buckets left public through ACLs expose website uploads. Keep Block Public Access on and serve files through CloudFront."
 FIXED = ("recommendations", "answers", "summary", "unresolved", "contradictions", "limitations", "finding_evidence", "dataset_notes", "scope")
@@ -98,8 +98,9 @@ def test_the_prompt_holds_the_finding_and_nothing_private(ai_app, monkeypatch):
     assert "public bucket access" in finding["checklist_question"]
     assert finding["evidence"][0]["source"] == "S3 findings.md"
     assert any("upload" in need for need in facts["needs_the_user_confirmed"])
-    schema = sent[0]["output_config"]["format"]["schema"]["properties"]["findings"]["properties"]["s3_2"]
-    assert set(schema["properties"]) == {"why_it_matters", "assessment_link", "consequences", "action_guidance"}
+    schema = sent[0]["output_config"]["format"]["schema"]["properties"]["findings"]["items"]
+    assert "s3_2" in schema["properties"]["finding_id"]["enum"]
+    assert set(schema["properties"]) == {"finding_id", "why_it_matters", "assessment_link", "consequences", "action_guidance"}
 
 
 def test_one_bad_finding_falls_back_alone_and_can_be_retried(ai_app, monkeypatch):
@@ -199,7 +200,27 @@ def test_grounded_text_passes(finding):
     check(finding, "consequences", {"text": "An attacker could disable logging or read files that visitors uploaded to the website."})
 
 
+@pytest.mark.parametrize("text", [
+    "This is a gap in your stated plan, not a problem detected in your AWS account.",
+    "The assessment has not verified anything, so treat this as a gap in the plan.",
+    "If a public bucket is later discovered in your environment, visitors could already have copied files.",
+    "Someone with too much access could then disable logging and hide what they did.",
+    "Closing this gap does not make the website fully secure, but it removes one easy path.",
+])
+def test_denials_and_possibilities_pass(finding, text):
+    assert check(finding, "consequences", {"text": text})["consequences"].text == text
+
+
+def test_the_answer_format_does_not_grow_with_the_service(finding):
+    _, result, risk, _ = finding
+    every, one = (len(json.dumps(response_schema(risks, result))) for risks in (result.recommendations[0].risks, [risk]))
+    assert every - one < 100
+
+
 @pytest.mark.parametrize("text, reason", [
+    ("You answered No, and we detected that the bucket is public.", "observed in AWS"),
+    ("This is not minor. The scan detected a public bucket with visitor files.", "observed in AWS"),
+    ("Turn off encryption for this bucket before the website is launched.", "not allowed"),
     ("Amazon GuardDuty would also alert you about this kind of access.", "AWS service"),
     ("Your RDS database could be reached in the same way as the bucket.", "AWS service"),
     ("This breaks CIS control 2.1.5 and may lead to a failed audit.", "control, standard or figure"),

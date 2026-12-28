@@ -102,7 +102,8 @@ def fake_ai(monkeypatch, status=200, edit=None):
         findings = {f["finding_id"]: good_text(f) for f in json.loads(body["messages"][0]["content"])["findings"]}
         if edit:
             edit(findings)
-        return httpx.Response(status, json={"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps({"findings": findings})}]})
+        listed = [{"finding_id": key, **value} if isinstance(value, dict) else value for key, value in findings.items()]
+        return httpx.Response(status, json={"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps({"findings": listed})}]})
 
     async def injected(settings, system, user, schema, client=None):
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as transport:
