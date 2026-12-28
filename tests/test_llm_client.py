@@ -25,9 +25,9 @@ def groq_response(output: object = None) -> dict:
     return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(output or ANSWER)}}]}
 
 
-async def ask(handler, provider="groq", key="top-secret", **options):
+async def ask(handler, provider="groq", key="top-secret", model="", **options):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler), **options) as client:
-        return await complete_json(ProviderSettings(provider=provider, api_key=key), "System text", "User text", SCHEMA, client)
+        return await complete_json(ProviderSettings(provider=provider, api_key=key, model=model), "System text", "User text", SCHEMA, client)
 
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
@@ -47,9 +47,16 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(body["system"], "System text")
             self.assertEqual(body["messages"], [{"role": "user", "content": "User text"}])
             self.assertEqual(body["output_config"]["format"], {"type": "json_schema", "schema": SCHEMA})
+            self.assertEqual(body["output_config"]["effort"], "low")
             self.assertNotIn("top-secret", request.content.decode())
             return httpx.Response(200, json=claude_response())
         self.assertEqual(await ask(handler, provider="claude"), ANSWER)
+
+    async def test_older_claude_models_are_not_sent_an_effort_they_refuse(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            self.assertNotIn("effort", json.loads(request.content)["output_config"])
+            return httpx.Response(200, json=claude_response())
+        self.assertEqual(await ask(handler, provider="claude", model="claude-haiku-4-5"), ANSWER)
 
     async def test_groq_contract(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:

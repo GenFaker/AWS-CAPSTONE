@@ -690,7 +690,7 @@ function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canRe
   if (!list) return () => {};
   list.addEventListener('click', async event => {
     const again = event.target.closest('[data-explain-again]');
-    if (again) { explain(report.recommendations.find(s => s.service_id === again.dataset.explainAgain)); return; }
+    if (again) { explain(report.recommendations.find(s => s.service_id === again.dataset.explainAgain), true); return; }
     const retry = event.target.closest('[data-explain-retry]');
     if (retry) {
       const riskId = retry.closest('[data-finding]').dataset.finding;

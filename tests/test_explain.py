@@ -124,27 +124,36 @@ def test_one_bad_finding_falls_back_alone_and_can_be_retried(ai_app, monkeypatch
         assert [f["finding_id"] for f in json.loads(fake[0]["messages"][0]["content"])["findings"]] == ["s3_2"]
 
 
-def test_provider_failure_keeps_the_offline_text(ai_app, monkeypatch):
-    fake_ai(monkeypatch, status=429)
+def test_provider_failure_keeps_the_offline_text_and_is_not_repeated(ai_app, monkeypatch):
+    sent = fake_ai(monkeypatch, status=429)
     with make_client(ai_app) as client, make_client(ai_app) as admin:
         sign_up(client)
         log_in(admin, ADMIN)
         body = finished_report(client, ai_app)
         response = explain(client, body["handle"])
         assert response.status_code == 502 and response.json()["detail"] == "AI explanations are unavailable right now."
-        response = explain(admin, body["handle"])
+        again = explain(client, body["handle"], retry=True)
+        assert again.status_code == 200 and len(sent) == 1      # Opening the service again is not another paid request.
+        kept = client.get(f"/api/reports/{body['handle']}").json()["report"]["finding_explanations"]
+        assert all("request for this service failed" in item.pop("notice") for item in kept.values())
+        assert kept == {key: {name: value for name, value in item.items() if name != "notice"}
+                        for key, item in body["report"]["finding_explanations"].items()}
+        response = explain(admin, body["handle"], retry=True)
         assert response.status_code == 502 and "quota" in response.json()["detail"]
-        assert client.get(f"/api/reports/{body['handle']}").json()["report"]["finding_explanations"] == body["report"]["finding_explanations"]
+        fake_ai(monkeypatch)
+        items = explain(admin, body["handle"], retry=True).json()["explanations"]
+        assert all(item["generator"] == "claude" and item["notice"] == "" for item in items.values())
 
 
 def test_ai_requests_are_limited_and_owner_only(ai_app, monkeypatch):
     fake_ai(monkeypatch, status=500)
-    with make_client(ai_app) as client, make_client(ai_app) as other:
+    with make_client(ai_app) as client, make_client(ai_app) as other, make_client(ai_app) as admin:
         sign_up(client)
         sign_up(other, {"name": "Other", "email": "other@example.com", "password": "other-password-1"})
         handle = finished_report(client, ai_app)["handle"]
         assert explain(other, handle).status_code == 404
-        assert [explain(client, handle).status_code for _ in range(61)].count(429) == 1
+        log_in(admin, ADMIN)
+        assert [explain(admin, handle, retry=True).status_code for _ in range(61)].count(429) == 1
 
 
 # Expert review -------------------------------------------------------------------------------------------

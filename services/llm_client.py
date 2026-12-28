@@ -28,6 +28,8 @@ MAX_ERROR_BYTES = 8 * 1024
 GROQ_SCHEMA_MODELS = {"qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"}
 GROQ_OUTPUT_TOKENS = 8192   # Groq counts this against its per-minute token limit.
 CLAUDE_OUTPUT_TOKENS = 16000    # Room for the model's own thinking as well as the answer.
+CLAUDE_EFFORT = "low"       # Thinking is billed as output. The text only restates supplied facts, so little is needed.
+CLAUDE_WITHOUT_EFFORT = ("claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-1")   # These refuse the setting.
 REQUEST_SECONDS = 90        # One service's findings. vercel.json allows a request 120 seconds.
 
 
@@ -181,12 +183,15 @@ class ClaudeProvider(_HTTPProvider):
 
     async def complete(self, system: str, user: str, schema: dict[str, Any]) -> Any:
         self._require_key()
+        output: dict[str, Any] = {"format": {"type": "json_schema", "schema": schema}}
+        if not self.model.startswith(CLAUDE_WITHOUT_EFFORT):
+            output["effort"] = CLAUDE_EFFORT
         payload = await self._post(
             "https://api.anthropic.com/v1/messages",
             {"x-api-key": self.settings.api_key.strip(), "anthropic-version": "2023-06-01",
              "Content-Type": "application/json"},
             {"model": self.model, "system": system, "max_tokens": CLAUDE_OUTPUT_TOKENS,
-             "output_config": {"format": {"type": "json_schema", "schema": schema}},
+             "output_config": output,
              "messages": [{"role": "user", "content": user}]},
         )
         if not isinstance(payload, dict) or payload.get("stop_reason") != "end_turn":

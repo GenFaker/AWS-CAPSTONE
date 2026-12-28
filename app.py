@@ -73,6 +73,15 @@ def add_knowledge(result: AssessmentResult, knowledge: KnowledgeIndex, datasets:
     return result.model_copy(update={"finding_explanations": offline_explanations(result, kb), "ai_explanations": {}})
 
 
+def stop_retrying(saved: AssessmentResult, service_id: str) -> None:
+    """After a failed AI request, keep this service's rule-based text until an admin asks again."""
+    for service in saved.recommendations:
+        for risk in service.risks if service.service_id == service_id else []:
+            explanation = saved.finding_explanations.get(risk.id)
+            if explanation is not None and explanation.generator == "offline":
+                explanation.notice = "The AI request for this service failed. This text comes from the rules and datasets instead."
+
+
 def harden(response: Response) -> Response:
     response.headers.update({
         "X-Content-Type-Options": "nosniff",
@@ -464,6 +473,8 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
                 explained = await explain_service(result, payload.service_id, ai, kb, retry=payload.retry and is_admin)
             except ProviderError as error:
                 explain_limiter.fail(user["id"])
+                # Remembered with the advisory, so opening the service again does not pay for another attempt.
+                workspace.update_report(report_id, lambda saved: stop_retrying(saved, payload.service_id))
                 raise HTTPException(status_code=502, detail=str(error) if is_admin else "AI explanations are unavailable right now.") from None
             if explained:
                 explain_limiter.fail(user["id"])
