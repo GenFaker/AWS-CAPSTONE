@@ -2413,7 +2413,16 @@ body .tour-burst-mark { width: 76px; height: 49px; }
 
 /* ===== Finding explanations: each finding explains itself, with its sources ===== */
 .fx { display: grid; gap: 18px; min-width: 0; }
-.fx[aria-busy="true"] { opacity: .6; transition: opacity .2s; }
+.fx[data-waiting] ~ * { display: none; }   /* The rest of the finding appears together with its text. */
+.fx-bar { display: block; position: relative; overflow: hidden; height: 6px; margin-top: 10px; border-radius: 999px; background: rgba(255, 255, 255, .14); }
+.fx-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--accent); animation: fx-slide 1.5s ease-in-out infinite; }
+.fx-wait { display: grid; gap: 14px; padding: 6px 0 10px; }
+.fx-wait i { height: 14px; border-radius: 6px; background: rgba(255, 255, 255, .1); animation: fx-pulse 1.5s ease-in-out infinite; }
+.fx-wait i:nth-child(3n + 1) { width: 34%; margin-top: 10px; }
+.fx-wait i:nth-child(3n) { width: 82%; }
+@keyframes fx-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@keyframes fx-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .fx-bar::after { animation-duration: 4s; } .fx-wait i { animation: none; } }
 .fx section { display: grid; gap: 6px; min-width: 0; }
 .fx h4 { margin: 0; font-size: 15px; line-height: 1.4; font-weight: 600; color: #eef3f6; }
 .fx p { margin: 0; max-width: 78ch; overflow-wrap: anywhere; }

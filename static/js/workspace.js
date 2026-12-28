@@ -583,7 +583,8 @@ function stepGuideCard(report, id) {
 
 /* Finding explanations ------------------------------------------------------------
    Each finding explains itself from its own evidence. The text starts out assembled from the rules and
-   datasets; when an AI provider is set up, opening a service asks the server to write that service's text. */
+   datasets; when an AI provider is set up, opening a service asks the server to write that service's text, and
+   a loading bar stands in for it until the answer arrives. If the AI fails, the assembled text is shown. */
 const EXPLANATION_PARTS = [['why_it_matters', 'Why this finding matters'], ['assessment_link', 'How your answers relate to this risk'],
   ['consequences', 'Potential consequences']];
 
@@ -610,6 +611,10 @@ function findingBody(risk, item, evidence, canReview) {
       ${evidence.length ? `<ol class="fx-evidence">${evidence.map(e => `<li><span class="fx-tag">${esc(e.ref)}</span><div><strong>${esc(e.source)}</strong> <span class="fx-place">${esc(e.locator)}</span>
         <p>${esc(e.excerpt)}</p>${safeLink(e.url) !== '#' ? `<a href="${safeLink(e.url)}" target="_blank" rel="noopener noreferrer">Official page for this rule &nearr;</a>` : ''}</div></li>`).join('')}</ol>` : ''}</section>`;
 }
+
+const LOADING_STATUS = `<span>Writing this service's explanations. This can take a minute or two.</span>
+  <span class="fx-bar" role="progressbar" aria-label="Writing explanations"></span>`;
+const LOADING_BODY = '<div class="fx-wait" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
 
 const explainStatus = service => `<p class="fx-status" data-explain-status="${esc(service.service_id)}" role="status" hidden></p>`;
 
@@ -645,10 +650,13 @@ function showFinding(dialog, { body, status, ...head }) {
 
 function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canReview }) {
   const find = riskId => report.recommendations.flatMap(s => s.risks).find(r => r.id === riskId);
-  const boxes = service => service.risks.map(risk => document.querySelector(`[data-finding="${risk.id}"]`)).filter(Boolean);
+  const beingWritten = new Set();          // Findings whose text is on its way.
   const draw = risk => {
     const box = document.querySelector(`[data-finding="${risk.id}"]`);
-    if (box) box.innerHTML = findingBody(risk, report.finding_explanations[risk.id], report.finding_evidence[risk.id] || [], canReview);
+    if (!box) return;
+    const wait = beingWritten.has(risk.id);
+    box.toggleAttribute('data-waiting', wait);
+    box.innerHTML = wait ? LOADING_BODY : findingBody(risk, report.finding_explanations[risk.id], report.finding_evidence[risk.id] || [], canReview);
   };
   const waiting = service => service.risks.some(r => { const item = report.finding_explanations[r.id]; return item?.generator === 'offline' && !item.notice; });
   const running = new Map();
@@ -657,11 +665,11 @@ function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canRe
     if (running.has(service.service_id)) return running.get(service.service_id);
     const status = $(`[data-explain-status="${service.service_id}"]`);
     status.hidden = false;
-    status.textContent = 'Writing AI explanations from your answers and the retrieved knowledge. You can read the text below meanwhile.';
-    boxes(service).forEach(box => box.setAttribute('aria-busy', 'true'));
+    status.innerHTML = LOADING_STATUS;
+    const asked = service.risks.filter(r => { const item = report.finding_explanations[r.id]; return item?.generator === 'offline' && (retry || !item.notice); });
+    asked.forEach(risk => { beingWritten.add(risk.id); draw(risk); });
     const work = api.post(`/api/reports/${id}/explain`, { service_id: service.service_id, retry }).then(result => {
       Object.assign(report.finding_explanations, result.explanations);
-      service.risks.forEach(draw);
       const notice = $('[data-provider-notice]');
       if (notice) notice.textContent = result.provider_notice;
       status.hidden = true;
@@ -670,7 +678,10 @@ function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canRe
       status.hidden = !canReview;          // Customers keep the text below; only admins can act on the reason.
       status.innerHTML = `${esc(error.message)} The text below still applies. <button type="button" class="fx-link" data-explain-again="${esc(service.service_id)}">Try again</button>`;
       return false;
-    }).finally(() => { boxes(service).forEach(box => box.removeAttribute('aria-busy')); running.delete(service.service_id); });
+    }).finally(() => {
+      running.delete(service.service_id);
+      asked.forEach(risk => { beingWritten.delete(risk.id); draw(risk); });
+    });
     running.set(service.service_id, work);
     return work;
   };
