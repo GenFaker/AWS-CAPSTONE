@@ -452,6 +452,7 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
     async def explain(report_id: str, payload: ExplainRequest, user: dict = Depends(require_user)) -> dict:
         """Write AI explanations for one service's findings and save them with the advisory."""
         own_report(user, report_id)
+        is_admin = user["role"] == "admin"      # Retries and the provider's reason are for checking the setup.
         if ai.provider == "mock":
             raise HTTPException(status_code=409, detail="No AI provider is set up on this site.")
         lock = explaining.setdefault((report_id, payload.service_id), asyncio.Lock())
@@ -460,10 +461,10 @@ def create_app(data_directory: Path | None = None) -> FastAPI:
             if explain_limiter.blocked(user["id"]):
                 raise HTTPException(status_code=429, detail="Too many AI requests. Wait 15 minutes and try again.")
             try:
-                explained = await explain_service(result, payload.service_id, ai, kb, retry=payload.retry)
+                explained = await explain_service(result, payload.service_id, ai, kb, retry=payload.retry and is_admin)
             except ProviderError as error:
                 explain_limiter.fail(user["id"])
-                raise HTTPException(status_code=502, detail=str(error)) from None
+                raise HTTPException(status_code=502, detail=str(error) if is_admin else "AI explanations are unavailable right now.") from None
             if explained:
                 explain_limiter.fail(user["id"])
 

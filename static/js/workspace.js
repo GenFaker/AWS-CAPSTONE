@@ -602,7 +602,7 @@ function findingBody(risk, item, evidence, canReview) {
   const part = ([key, title]) => `<section><h4>${title}</h4><p>${esc(item[key].text)} ${sourceTags(item[key])}</p></section>`;
   return `<div class="fx-head">${explanationLabel(item)}${canReview && item.generator !== 'offline'
       ? `<button type="button" class="btn btn-sm" data-review="${esc(risk.id)}">${item.review ? 'Withdraw review' : 'Mark as reviewed'}</button>` : ''}</div>
-    ${item.notice ? `<p class="fx-limit">${esc(item.notice)} <button type="button" class="fx-link" data-explain-retry>Try again</button></p>` : ''}
+    ${item.notice && canReview ? `<p class="fx-limit">${esc(item.notice)} <button type="button" class="fx-link" data-explain-retry>Try again</button></p>` : ''}
     ${EXPLANATION_PARTS.map(part).join('')}
     <section><h4>Recommended action</h4><p class="fx-action">${esc(risk.action)}</p><p>${esc(item.action_guidance.text)} ${sourceTags(item.action_guidance)}</p></section>
     <section><h4>Supporting knowledge</h4>
@@ -667,6 +667,7 @@ function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canRe
       status.hidden = true;
       return true;
     }).catch(error => {
+      status.hidden = !canReview;          // Customers keep the text below; only admins can act on the reason.
       status.innerHTML = `${esc(error.message)} The text below still applies. <button type="button" class="fx-link" data-explain-again="${esc(service.service_id)}">Try again</button>`;
       return false;
     }).finally(() => { boxes(service).forEach(box => box.removeAttribute('aria-busy')); running.delete(service.service_id); });
@@ -699,8 +700,8 @@ function initExplanations(id, report, { ai_enabled: aiEnabled, can_review: canRe
       review.disabled = false;
     }
   });
-  const all = $('[data-explain-all]');
-  if (all) {
+  const all = $('[data-explain-all]');     // Checking tools (this button and "Try again") are for admins only.
+  if (all && canReview) {
     all.hidden = !aiEnabled || !report.recommendations.some(waiting);
     all.addEventListener('click', async () => {
       all.disabled = true;

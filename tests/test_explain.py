@@ -107,26 +107,32 @@ def test_one_bad_finding_falls_back_alone_and_can_be_retried(ai_app, monkeypatch
     def invent(findings):
         findings["s3_2"]["consequences"]["sources"] = ["K9"]
     sent = fake_ai(monkeypatch, edit=invent)
-    with make_client(ai_app) as client:
+    with make_client(ai_app) as client, make_client(ai_app) as admin:
         sign_up(client)
+        log_in(admin, ADMIN)
         handle = finished_report(client, ai_app)["handle"]
         items = explain(client, handle).json()["explanations"]
         assert items["s3_2"]["generator"] == "offline" and "not retrieved" in items["s3_2"]["notice"]
         assert items["s3_1"]["generator"] == "claude"
         explain(client, handle)
         assert len(sent) == 1       # Not asked again by itself ...
+        assert explain(client, handle, retry=True).status_code == 200
+        assert len(sent) == 1       # ... or by a customer, only by an admin.
         fake = fake_ai(monkeypatch)
-        items = explain(client, handle, retry=True).json()["explanations"]
+        items = explain(admin, handle, retry=True).json()["explanations"]
         assert items["s3_2"]["generator"] == "claude" and items["s3_2"]["notice"] == ""
         assert [f["finding_id"] for f in json.loads(fake[0]["messages"][0]["content"])["findings"]] == ["s3_2"]
 
 
 def test_provider_failure_keeps_the_offline_text(ai_app, monkeypatch):
     fake_ai(monkeypatch, status=429)
-    with make_client(ai_app) as client:
+    with make_client(ai_app) as client, make_client(ai_app) as admin:
         sign_up(client)
+        log_in(admin, ADMIN)
         body = finished_report(client, ai_app)
         response = explain(client, body["handle"])
+        assert response.status_code == 502 and response.json()["detail"] == "AI explanations are unavailable right now."
+        response = explain(admin, body["handle"])
         assert response.status_code == 502 and "quota" in response.json()["detail"]
         assert client.get(f"/api/reports/{body['handle']}").json()["report"]["finding_explanations"] == body["report"]["finding_explanations"]
 
