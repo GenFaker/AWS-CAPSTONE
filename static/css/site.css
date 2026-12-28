@@ -2545,3 +2545,8 @@ body.home .how-body .tour-next { max-width: none; margin: 16px 0 0; }
 .risk-slot .risk-body > .links { gap: 14px; margin-top: 12px; padding-top: 26px; }
 .risk-slot .risk-body > .links::before { margin-bottom: 4px; }
 @media (max-width: 760px) { .fx { gap: 30px; } .risk-slot .risk-body { padding-top: 20px; } }
+
+/* Darker backdrop on every page */
+:root { --shell: #050607; }
+body:not(.auth-page) .ascii-bg { background: linear-gradient(180deg, #2b3b44 0%, #202e37 38%, #142029 72%, #0a131a 100%); }
+body.auth-page .ascii-bg { background: linear-gradient(180deg, #3b4c56 0%, #2c3c45 38%, #19272f 72%, #0c161d 100%); }
