@@ -1,13 +1,14 @@
 """The knowledge index: ingestion, incremental updates, and finding-level retrieval."""
 import csv
 import io
+import json
 from pathlib import Path
 
 import pytest
 
 from models.domain import Answer, AssessmentScope
 from services import knowledge as module
-from services.datasets import Datasets, unwrap_lines
+from services.datasets import MAX_TEXT_CHARS, Datasets, extract_text, unwrap_lines
 from services.embeddings import MODEL_DIRECTORY, Embedder, WordPiece
 from services.evaluator import KnowledgeBase, RuleEvaluator
 from services.knowledge import BUILT_IN, KnowledgeIndex, dataset_passages
@@ -176,3 +177,14 @@ def test_retrieval_quality_on_labelled_records(setup):
     assert not [text for _, text in placed if not expected[text]], "a passage about an uncovered service was used"
     assert len(right) / len(placed) >= 0.8
     assert len(set(right)) / sum(1 for label in expected.values() if label) >= 0.8
+
+
+@pytest.mark.parametrize("name", ["large.jsonl", "large.json"])
+def test_a_json_file_longer_than_the_stored_text_is_still_read_as_records(name):
+    records = [{"id": f"V{n}", "description": f"S3 bucket number {n} is open to anonymous visitors. " + "Extra detail. " * 60} for n in range(2000)]
+    data = ("\n".join(map(json.dumps, records)) if name.endswith("l") else json.dumps(records)).encode()
+    text, _ = extract_text(name, data)
+    assert len(text) == MAX_TEXT_CHARS
+    passages, skipped = dataset_passages(name, text, data)
+    assert (len(passages), skipped) == (2000, 0)
+    assert passages[-1].locator == "Record 2000 (V1999)" and "{" not in passages[-1].text

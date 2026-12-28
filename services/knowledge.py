@@ -24,7 +24,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from models.domain import Answer, AssessmentResult, DatasetNote, Evidence, RiskEntry, ServiceRecommendation
-from services.datasets import (_excerpt, _identifier_of, _prose_passages, _record_passage, _records,
+from services.datasets import (MAX_TEXT_CHARS, _decode, _excerpt, _identifier_of, _prose_passages, _record_passage, _records,
                                pdf_pages, unwrap_lines)
 from services.embeddings import MODEL_VERSION, Embedder
 from services.evaluator import KnowledgeBase
@@ -145,7 +145,9 @@ def dataset_passages(filename: str, text: str, data: bytes) -> tuple[list[Passag
             passages += [Passage(f"Page {number}", shown, kind, match.removesuffix(shown).strip())
                          for match, shown, kind in _prose_passages(unwrap_lines(page))]
         return passages, skipped
-    records = _records(text)
+    # Stored text stops at a limit, which would cut a large JSON file mid-record and make it unreadable as records.
+    cut = len(text) >= MAX_TEXT_CHARS and text[:1] in {"[", "{"}
+    records = _records(_decode(data) or text if cut else text)
     if records is not None:
         for number, record in enumerate(records, 1):
             found = _record_passage(record)
